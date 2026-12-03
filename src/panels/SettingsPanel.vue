@@ -88,12 +88,54 @@
         @Click="save"
       />
       <div class="muted status">{{ status }}</div>
+
+      <div class="divider"></div>
+
+      <!-- 启动器更新（更新源内置，无需配置） -->
+      <div class="muted label">{{ t('update.title') }}</div>
+      <div class="kv"><span class="muted">{{ t('update.current') }}</span><span>{{ appVersion || '—' }}</span></div>
+      <div class="muted hint">{{ t('update.builtin') }}</div>
+
+      <div class="row" style="margin-top:10px">
+        <Button
+          Style="AccentButtonStyle"
+          :IsEnabled="!updateBusy"
+          :Content="updateBusy ? t('update.checking') : t('update.check')"
+          @Click="checkUpdate"
+        />
+      </div>
+
+      <div v-if="updateResult" class="notice" :class="{ accent: updateResult.hasUpdate }">
+        <span class="dot"></span>
+        <span v-if="updateResult.success === false">{{ updateResult.error }}</span>
+        <span v-else-if="updateResult.platformAvailable === false">{{ t('update.platformUnavailable') }}</span>
+        <span v-else-if="updateResult.hasUpdate">{{ t('update.available', { v: updateResult.latest }) }}</span>
+        <span v-else>{{ t('update.upToDate') }}</span>
+      </div>
+
+      <div v-if="updateResult && updateResult.hasUpdate" style="margin-top:12px">
+        <div v-if="updateResult.notes" class="pre-wrap muted notes">{{ updateResult.notes }}</div>
+        <div class="row" style="margin-top:10px">
+          <Button
+            Style="AccentButtonStyle"
+            :IsEnabled="!updateBusy"
+            :Content="updateBusy ? t('update.downloading') : t('update.download')"
+            @Click="downloadUpdate"
+          />
+          <Button
+            :IsEnabled="!updateBusy && !!updateFile"
+            :Content="isAndroid ? t('update.installApk') : t('update.install')"
+            @Click="installUpdate"
+          />
+        </div>
+        <div v-if="updateProgress" class="muted hint">{{ updateProgress }}</div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { store, persistSettings } from '../store/index.js'
 import { t, LOCALES } from '../i18n.js'
 
@@ -109,6 +151,81 @@ const autoInstallJava = ref(store.settings.autoInstallJava !== false)
 const aiErrorAnalysis = ref(store.settings.aiErrorAnalysis !== false)
 const downloadConcurrency = ref(store.settings.downloadConcurrency || 3)
 const status = ref('')
+
+/* ---------------- 启动器更新（更新源内置） ---------------- */
+const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
+const appVersion = ref('')
+const updateBusy = ref(false)
+const updateResult = ref(null)
+const updateFile = ref('')
+const updateProgress = ref('')
+let offInstallProgress = null
+
+onMounted(async () => {
+  try {
+    appVersion.value = (await window.electronAPI?.getAppVersion?.()) || ''
+  } catch {
+    /* 忽略 */
+  }
+  try {
+    offInstallProgress = window.electronAPI?.onInstallProgress?.((p) => {
+      if (p && p.message) updateProgress.value = p.message
+    })
+  } catch {
+    /* 忽略 */
+  }
+})
+
+onUnmounted(() => {
+  if (typeof offInstallProgress === 'function') offInstallProgress()
+})
+
+async function checkUpdate() {
+  updateBusy.value = true
+  updateProgress.value = ''
+  updateFile.value = ''
+  try {
+    updateResult.value = (await window.electronAPI?.checkUpdate?.()) || { success: false, error: '检查更新失败' }
+  } catch (e) {
+    updateResult.value = { success: false, error: String(e?.message || e) }
+  } finally {
+    updateBusy.value = false
+  }
+}
+
+async function downloadUpdate() {
+  const r = updateResult.value
+  if (!r || !r.hasUpdate) return
+  updateBusy.value = true
+  updateProgress.value = t('update.downloading')
+  try {
+    const res = await window.electronAPI?.downloadUpdate?.({
+      url: r.url,
+      sha1: r.sha1,
+      size: r.size,
+      version: r.latest
+    })
+    if (res && res.success === false) {
+      updateResult.value = { ...r, success: false, error: res.error || '下载失败' }
+    } else {
+      updateFile.value = res?.file || ''
+    }
+  } catch (e) {
+    updateResult.value = { ...r, success: false, error: String(e?.message || e) }
+  } finally {
+    updateBusy.value = false
+    updateProgress.value = ''
+  }
+}
+
+async function installUpdate() {
+  if (!updateFile.value) return
+  try {
+    await window.electronAPI?.installUpdate?.(updateFile.value)
+  } catch (e) {
+    updateResult.value = { ...(updateResult.value || {}), success: false, error: String(e?.message || e) }
+  }
+}
 
 watch(maxMemory, (v) => {
   const clamped = Math.min(32768, Math.max(512, Math.round(v / 512) * 512))
@@ -191,4 +308,20 @@ async function save() {
   margin: 22px 0 4px;
 }
 .muted { color: var(--text-secondary); }
+.kv { display: flex; gap: 12px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.kv > .muted { min-width: 120px; }
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-alt, #ffffff0a);
+  font-size: 12px;
+}
+.notice.accent { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.notice .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+.pre-wrap { white-space: pre-wrap; word-break: break-word; }
+.notes { font-size: 12px; line-height: 1.7; }
 </style>

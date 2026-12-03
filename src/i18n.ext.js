@@ -161,6 +161,10 @@ export const zhExt = {
   'update.save': '保存更新源',
   'update.saved': '更新源已保存',
   'update.notConfigured': '尚未配置更新源',
+  'update.title': '启动器更新',
+  'update.builtin': '更新源已内置，无需手动配置。',
+  'update.platformUnavailable': '当前平台暂未提供安装包',
+  'update.installApk': '安装更新',
 
   /* ---------------- 实验室 ---------------- */
   'lab.title': '实验室',
@@ -418,6 +422,10 @@ export const enExt = {
   'update.save': 'Save feed URL',
   'update.saved': 'Feed URL saved',
   'update.notConfigured': 'No update feed configured',
+  'update.title': 'Launcher update',
+  'update.builtin': 'The update feed is built in; no configuration needed.',
+  'update.platformUnavailable': 'No package is available for this platform yet',
+  'update.installApk': 'Install update',
 
   'lab.title': 'Lab',
   'lab.subtitle': 'Gradient text · Seed map · 3D schematic workshop · Recipe builder · Mod translator · One-click online',

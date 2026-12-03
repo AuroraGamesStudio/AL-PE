@@ -6,22 +6,54 @@ import { GamePaths } from './GamePaths.js'
 /**
  * 启动器自动更新（适配便携版 exe）。
  *
- * 便携版无法使用 electron-updater，这里采用自定义更新源：
- * 更新源是一个 JSON 清单，形如：
+ * 便携版无法使用 electron-updater，这里使用仓库内置的更新源 update.json：
  * {
- *   "version": "1.0.1-beta",
- *   "notes": "更新说明",
- *   "url": "https://.../Allay%20Launcher%201.0.1-beta.exe",
- *   "sha1": "……",
- *   "size": 123456789,
- *   "mandatory": false
+ *   "latest": {
+ *     "version": "1.0.1.3",
+ *     "notes": ["更新说明"],
+ *     "downloads": { "windows": { "url": "...exe", "sha1": "…", "size": 123 } }
+ *   }
  * }
+ * 同时兼容旧版扁平格式 { version, notes, url, sha1, size, mandatory }。
  *
- * 流程：检查 → 下载到 <LauncherRoot>/updates/ → 生成替换脚本并重启。
+ * 读取时优先走镜像，最后回退 GitHub 官方；流程：
+ * 检查 → 下载到 <LauncherRoot>/updates/ → 生成替换脚本并重启。
  */
 export class UpdaterService {
+  /** 内置更新源（仓库根目录 update.json） */
+  static DEFAULT_FEED_URL = 'https://raw.githubusercontent.com/AuroraGamesStudio/Allay-Launcher/main/update.json'
+
+  /** GitHub 直连不稳定时的镜像前缀（客户端先走镜像，最后回退官方） */
+  static FEED_MIRRORS = ['https://gh-proxy.org/', 'https://gh-proxy.com/']
+
   static get UpdateDir() {
     return path.join(GamePaths.LauncherRoot, 'updates')
+  }
+
+  static async fetchFeedJson(url) {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'AllayLauncher/1.0', Accept: 'application/json' },
+      signal: AbortSignal.timeout(12000)
+    })
+    if (!res.ok) throw new Error(`更新源返回 HTTP ${res.status}`)
+    return res.json()
+  }
+
+  /** 读取更新源：GitHub 地址先尝试镜像，最后官方兜底 */
+  static async readFeed(feedUrl) {
+    const url = String(feedUrl || '').trim() || this.DEFAULT_FEED_URL
+    if (!/^https?:\/\//i.test(url)) throw new Error('更新源地址无效')
+    const useMirrors = /^https:\/\/(raw\.githubusercontent\.com|github\.com)\//i.test(url)
+    const candidates = useMirrors ? [...this.FEED_MIRRORS.map((prefix) => prefix + url), url] : [url]
+    let lastError = null
+    for (const candidate of candidates) {
+      try {
+        return await this.fetchFeedJson(candidate)
+      } catch (err) {
+        lastError = err
+      }
+    }
+    throw lastError || new Error('检查更新失败')
   }
 
   /** 版本号比较：a > b 返回 1，相等 0，小于 -1 */
@@ -44,31 +76,32 @@ export class UpdaterService {
    */
   static async check(opts = {}) {
     const { feedUrl = '', currentVersion = '0.0.0' } = opts
-    const url = String(feedUrl || '').trim()
-    if (!url) {
-      return { success: false, error: '未配置更新源地址', configured: false }
-    }
     try {
-      const res = await fetch(url, {
-        headers: { 'User-Agent': 'AllayLauncher/1.0', Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000)
-      })
-      if (!res.ok) return { success: false, error: `更新源返回 HTTP ${res.status}` }
-      const data = await res.json()
-      const latest = String(data.version || '').trim()
+      const data = await this.readFeed(feedUrl)
+      // 新格式：{ latest: { version, notes, downloads } }；旧格式为扁平字段
+      const info = data && typeof data.latest === 'object' && data.latest ? data.latest : data
+      const latest = String(info?.version || '').trim()
       if (!latest) return { success: false, error: '更新源缺少 version 字段' }
-      const hasUpdate = this.compareVersion(latest, currentVersion) > 0
+      const notesRaw = info.notes
+      const notes = Array.isArray(notesRaw) ? notesRaw.join('\n') : String(notesRaw || '')
+      const windows = info?.downloads?.windows
+      const win = windows && windows.url
+        ? windows
+        : (info?.url ? { url: info.url, sha1: info.sha1, size: info.size } : null)
+      const platformAvailable = !!(win && win.url)
+      const newer = this.compareVersion(latest, currentVersion) > 0
       return {
         success: true,
         configured: true,
         currentVersion,
         latest,
-        hasUpdate,
-        notes: String(data.notes || ''),
-        url: String(data.url || ''),
-        sha1: data.sha1 || null,
-        size: data.size || 0,
-        mandatory: !!data.mandatory
+        hasUpdate: newer && platformAvailable,
+        platformAvailable,
+        notes,
+        url: win?.url || '',
+        sha1: win?.sha1 || null,
+        size: win?.size || 0,
+        mandatory: !!(info.mandatory ?? data.mandatory)
       }
     } catch (err) {
       return { success: false, error: err?.message || '检查更新失败' }

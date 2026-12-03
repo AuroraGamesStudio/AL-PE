@@ -372,43 +372,6 @@
         <div class="muted hint">{{ t('java.hint') }}</div>
       </section>
 
-      <!-- ================= 启动器更新 ================= -->
-      <section v-else-if="active === 'update'">
-        <div class="group-head">
-          <div class="title-md">{{ t('update.check') }}</div>
-          <div class="line"></div>
-          <Button Padding="10,4" FontSize="12" Style="SubtleButtonStyle" :Content="t('toolbox.openFolder')" @Click="openUpdateFolder" />
-        </div>
-        <div class="kv"><span class="muted">{{ t('update.current') }}</span><span>{{ appVersion || '—' }}</span></div>
-
-        <div class="muted label" style="margin-top:14px">{{ t('update.feedUrl') }}</div>
-        <div class="row">
-          <TextBox class="grow" :Text="feedUrl" PlaceholderText="https://.../latest.json" @update:Text="feedUrl = $event" />
-          <Button :Content="t('update.save')" @Click="saveFeed" />
-        </div>
-        <div class="muted hint">{{ t('update.feedHint') }}</div>
-
-        <div class="row" style="margin-top:16px">
-          <Button Style="AccentButtonStyle" :IsEnabled="!busy" :Content="busy ? t('update.checking') : t('update.check')" @Click="checkUpdate" />
-        </div>
-
-        <div v-if="updateResult" class="notice" :class="{ accent: updateResult.hasUpdate }" style="margin-top:14px">
-          <span class="dot"></span>
-          <span v-if="!updateResult.configured">{{ t('update.notConfigured') }}</span>
-          <span v-else-if="!updateResult.success">{{ updateResult.error }}</span>
-          <span v-else-if="updateResult.hasUpdate">{{ t('update.available', { v: updateResult.latest }) }}</span>
-          <span v-else>{{ t('update.upToDate') }}</span>
-        </div>
-
-        <div v-if="updateResult && updateResult.hasUpdate" style="margin-top:14px">
-          <div v-if="updateResult.notes" class="pre-wrap muted notes">{{ updateResult.notes }}</div>
-          <div class="row" style="margin-top:12px">
-            <Button Style="AccentButtonStyle" :IsEnabled="!busy" :Content="busy ? t('update.downloading') : t('update.download')" @Click="downloadUpdate" />
-            <Button :IsEnabled="!busy && !!updateFile" :Content="t('update.install')" @Click="installUpdate" />
-          </div>
-          <div v-if="progressText" class="muted hint">{{ progressText }}</div>
-        </div>
-      </section>
     </div>
 
     <div v-if="status" class="muted status-bar">{{ status }}</div>
@@ -426,8 +389,7 @@ const TABS = [
   { id: 'crash', key: 'toolbox.tab.crash' },
   { id: 'servers', key: 'toolbox.tab.servers' },
   { id: 'modpack', key: 'toolbox.tab.modpack' },
-  { id: 'java', key: 'toolbox.tab.java' },
-  { id: 'update', key: 'toolbox.tab.update' }
+  { id: 'java', key: 'toolbox.tab.java' }
 ]
 
 const active = ref('instances')
@@ -464,11 +426,6 @@ const modpackOptional = ref(false)
 
 const javas = ref([])
 const javaMajor = ref(17)
-
-const appVersion = ref('')
-const feedUrl = ref(store.settings.updateFeedUrl || '')
-const updateResult = ref(null)
-const updateFile = ref('')
 
 const api = () => (typeof window !== 'undefined' ? window.electronAPI : null)
 
@@ -635,7 +592,6 @@ async function refresh() {
     await loadCrashes()
     await loadServers()
     await loadWorlds()
-    appVersion.value = (await api()?.getAppVersion?.()) || ''
   } finally {
     busy.value = false
   }
@@ -922,62 +878,6 @@ async function ensureJava() {
     fail(e)
   } finally {
     busy.value = false
-  }
-}
-
-/* ---------------- 更新 ---------------- */
-async function openUpdateFolder() {
-  try {
-    await api()?.openUpdateFolder?.()
-  } catch (e) {
-    fail(e)
-  }
-}
-async function saveFeed() {
-  try {
-    store.settings.updateFeedUrl = feedUrl.value
-    await persistSettings({ updateFeedUrl: feedUrl.value })
-    ok(t('update.saved'))
-  } catch (e) {
-    fail(e)
-  }
-}
-async function checkUpdate() {
-  busy.value = true
-  try {
-    updateResult.value = await api()?.checkUpdate?.()
-  } catch (e) {
-    fail(e)
-  } finally {
-    busy.value = false
-  }
-}
-async function downloadUpdate() {
-  const r = updateResult.value
-  if (!r || !r.hasUpdate) return
-  busy.value = true
-  progressText.value = t('update.downloading')
-  try {
-    const res = await api()?.downloadUpdate?.({ url: r.url, sha1: r.sha1, size: r.size, version: r.latest })
-    if (res && res.success === false) fail(res.error)
-    else {
-      updateFile.value = res?.file || ''
-      ok(t('toolbox.success'))
-    }
-  } catch (e) {
-    fail(e)
-  } finally {
-    busy.value = false
-    progressText.value = ''
-  }
-}
-async function installUpdate() {
-  if (!updateFile.value) return
-  try {
-    await api()?.installUpdate?.(updateFile.value)
-    ok(t('update.installed'))
-  } catch (e) {
-    fail(e)
   }
 }
 

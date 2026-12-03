@@ -83,6 +83,17 @@
                 <data android:scheme="allaylauncher" android:host="auth" android:path="/callback" />
             </intent-filter>
         </activity>
+
+        <!-- 更新包安装：把缓存目录里的 APK 以 content:// 交给系统安装程序 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

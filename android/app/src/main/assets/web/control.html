@@ -4,32 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Allay Controls</title>
-  <style>html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:none;background:0 0;width:100%;height:100%;margin:0;padding:0;overflow:hidden}#app{width:100%;height:100%}*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
-  /* 快捷栏容器不拦截触摸：否则会挡住游戏界面底部按钮（世界列表、引导页 Continue 等） */
-  .hotbar{pointer-events:none!important}
-  .hotbar .slot{pointer-events:auto}
-  /* 触摸区域对齐 MC 实际绘制的快捷栏（182x22 GUI 像素、居中贴底），
-     视觉隐藏，仅保留 9 个可点击区域；尺寸由 GameActivity 注入的变量决定 */
-  .hotbar{
-    width:var(--hotbar-w,21.33%)!important;
-    height:var(--hotbar-h,4.58%)!important;
-    left:50%!important;
-    bottom:0!important;
-    transform:translateX(-50%);
-    background:transparent!important;
-    border:none!important;
-    border-radius:0!important;
-  }
-  .hotbar .slot{
-    border-right:none!important;
-    background:transparent!important;
-    box-shadow:none!important;
-  }
-  .hotbar .slot.active{
-    background:transparent!important;
-    box-shadow:none!important;
-  }
-  .hotbar .slot-num{display:none!important}</style>
+  <style>html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:none;background:0 0;width:100%;height:100%;margin:0;padding:0;overflow:hidden}#app{width:100%;height:100%}*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}</style>
   <script type="module" crossorigin src="./assets/control-BbplNG5T.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/_plugin-vue_export-helper-Dot5q-8X.js">
   <link rel="stylesheet" crossorigin href="./assets/control-BTs9omQ0.css">

@@ -48,6 +48,7 @@ public class JsBridge {
     private final CurseForgeService curseForgeService;
     private final ComponentManager componentManager;
     private final TerracottaService terracottaService;
+    private final UpdateService updateService;
 
     /** 供非 UI 线程组件（如 PojavLauncher 的资源自检）向 JS 推送事件 */
     public static volatile JsBridge instance;
@@ -72,6 +73,7 @@ public class JsBridge {
         this.curseForgeService = new CurseForgeService(context);
         this.componentManager = new ComponentManager(context);
         this.terracottaService = TerracottaService.get(context);
+        this.updateService = new UpdateService(context);
         instance = this;
     }
 
@@ -131,7 +133,7 @@ public class JsBridge {
     private Object dispatch(String method, JsonArray args) throws Exception {        Log.d("JsBridge", "dispatch: " + method);
         // ---- 窗口 / 系统 ----
         if (method.equals("getAppVersion") || method.equals("app:version")) {
-            return "1.0.1.2";
+            return BuildConfig.VERSION_NAME;
         }
         if (method.equals("getAppPath") || method.equals("get-app-path")) {
             return context.getFilesDir().getAbsolutePath();
@@ -992,21 +994,19 @@ public class JsBridge {
             return terracottaService.openFolder();
         }
 
-        // ---- 启动器更新（占位）----
+        // ---- 启动器更新（内置 update.json）----
         if (method.equals("checkUpdate") || method.equals("updater:check")) {
-            JsonObject upToDate = new JsonObject();
-            upToDate.addProperty("updateAvailable", false);
-            return upToDate;
+            return updateService.check();
         }
         if (method.equals("downloadUpdate") || method.equals("updater:download")) {
-            JsonObject err = new JsonObject();
-            err.addProperty("error", "launcher update not available on Android");
-            return err;
+            JsonObject payload = args.size() > 0 && args.get(0).isJsonObject()
+                    ? args.get(0).getAsJsonObject() : new JsonObject();
+            return updateService.download(payload);
         }
         if (method.equals("installUpdate") || method.equals("updater:install")) {
-            JsonObject err = new JsonObject();
-            err.addProperty("error", "launcher update not available on Android");
-            return err;
+            String file = args.size() > 0 && args.get(0).isJsonPrimitive()
+                    ? args.get(0).getAsString() : "";
+            return updateService.install(file);
         }
         if (method.equals("cleanupUpdate") || method.equals("updater:cleanup")) {
             return new JsonObject();
