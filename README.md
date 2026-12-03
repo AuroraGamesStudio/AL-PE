@@ -104,5 +104,3 @@ npm run electron:build:win
 本项目以 GNU General Public License v3.0-only（GPL-3.0-only）发布，完整条款见 [LICENSE](LICENSE)。
 
 界面所用组件库 [WinUIonWeb](https://github.com/Furry-Xiyi/WinUIonWeb) 同样为 GPL-3.0-only，因此本项目整体按相同许可证发布。
-
-原创项目，所有权归 Echo。

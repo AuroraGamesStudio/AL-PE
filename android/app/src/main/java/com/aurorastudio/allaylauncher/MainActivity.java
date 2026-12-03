@@ -221,6 +221,33 @@ public class MainActivity extends AppCompatActivity {
                         "  window.onerror = function(msg) { console.log('[Bridge] error:', msg); return false; };" +
                         "  console.log('[Bridge] 导航拦截已注入');" +
                         "})()", null);
+                // 修复 WinUIonWeb AnimatedIcon（ComboBox 下拉箭头）在 Android WebView 上卡死：
+                // 它为 RTL 镜像监听自身及祖先的 dir/class/style，回调自增 revision 触发重渲染，
+                // 重渲染又会改写 style，MutationObserver 微任务因此无限自触发，页面永久无响应。
+                // 这里把该观察器收窄为只监听 dir（真正的文字方向变化），class/style 不再触发。
+                view.evaluateJavascript(
+                        "(function(){" +
+                        "  if (window.__animatedIconObserverPatched) return;" +
+                        "  window.__animatedIconObserverPatched = true;" +
+                        "  var Native = window.MutationObserver;" +
+                        "  if (!Native) return;" +
+                        "  function Patched(callback) {" +
+                        "    var native = new Native(callback);" +
+                        "    var observe = native.observe.bind(native);" +
+                        "    native.observe = function (target, options) {" +
+                        "      if (options && Array.isArray(options.attributeFilter) && options.attributeFilter.length === 3" +
+                        "          && options.attributeFilter.indexOf('dir') >= 0" +
+                        "          && options.attributeFilter.indexOf('class') >= 0" +
+                        "          && options.attributeFilter.indexOf('style') >= 0) {" +
+                        "        options = Object.assign({}, options, { attributeFilter: ['dir'] });" +
+                        "      }" +
+                        "      return observe(target, options);" +
+                        "    };" +
+                        "    return native;" +
+                        "  }" +
+                        "  window.MutationObserver = Patched;" +
+                        "  console.log('[Bridge] AnimatedIcon 方向观察器已修复');" +
+                        "})()", null);
                 // 全局 fetch 拦截：只对非 loader 请求加超时保护
                 // 注意：loader 拦截由 index.html 中先执行的 script 负责，此处不再重复拦截
                 view.evaluateJavascript(

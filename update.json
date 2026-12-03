@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-03T13:45:00Z",
+  "latest": {
+    "version": "1.0.1.3",
+    "versionCode": 4,
+    "date": "2026-12-03",
+    "channel": "stable",
+    "mandatory": false,
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.3",
+    "notes": [
+      "修复 Android 上打开设置、下载-模组等含下拉框的界面卡死（AnimatedIcon 观察器自触发死循环）",
+      "应用名称 AL-PE，图标为悦灵（与桌面端一致）",
+      "退出 GUI 后滑动可正常转动视角；快捷栏触控区域与游戏内快捷栏对齐",
+      "游戏正常退出并保存世界；启动与世界加载优化"
+    ],
+    "downloads": {
+      "android": {
+        "x86_64": {
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.3/AL-PE-1.0.1.3-x86_64.apk",
+          "size": 179294324,
+          "sha1": "de13611de429e30d7a6cd5c55ea0aa2c630d164d"
+        },
+        "arm64-v8a": {
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.3/AL-PE-1.0.1.3-arm64-v8a.apk",
+          "size": 180185201,
+          "sha1": "30636a2f3ba3fdaa9eddcc408e3a15d318be2256"
+        }
+      },
+      "windows": null
+    }
+  },
+  "history": [
+    {
+      "version": "1.0.1.3",
+      "versionCode": 4,
+      "date": "2026-12-03",
+      "notes": [
+        "修复 Android 上含下拉框界面（设置、下载-模组等）卡死",
+        "应用更名 AL-PE，悦灵图标"
+      ]
+    },
+    {
+      "version": "1.0.1.2",
+      "versionCode": 3,
+      "date": "2026-12-03",
+      "notes": [
+        "应用更名 AL-PE，图标替换为悦灵",
+        "修复退出 GUI 后滑动无法转动视角",
+        "底部快捷栏触控区域与游戏内快捷栏对齐",
+        "正常退出并保存世界；启动与世界加载优化"
+      ]
+    }
+  ]
+}
