@@ -1,0 +1,1129 @@
+﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿/* =========================================================
+   AllayLauncher 启动器设计系统
+   由原版 WPF 主题 Themes/Dark.xaml 一比一移植而来
+   ========================================================= */
+
+:root {
+  /* ---------- 基础色（以 RGB 分量存储，便于动态叠加透明度） ---------- */
+  --bg-rgb: 27, 28, 34;
+  --surface-rgb: 37, 38, 46;
+  --surface-alt-rgb: 46, 47, 57;
+  --border-rgb: 58, 59, 71;
+  --hover-rgb: 52, 53, 63;
+  --btn-hover-rgb: 58, 59, 71;
+  --btn-pressed-rgb: 42, 43, 51;
+  --border-hover-rgb: 74, 75, 88;
+
+  /* ---------- 控件透明度 ----------
+     1    = 完全不透明（默认）
+     设置背景图片/视频后由 JS 自动降低，让背景媒体可见 */
+  --ui-alpha: 1;
+
+  /* ---------- 主题强调色（由 applyTheme() 动态覆盖） ---------- */
+  --accent: #4C8BF5;
+  --accent-hover: #5E99F7;
+  --accent-rgb: 76, 139, 245;
+  --accent-soft: rgba(76, 139, 245, 0.16);
+  --accent-line: rgba(76, 139, 245, 0.45);
+  --accent-glow: rgba(76, 139, 245, 0.35);
+  --on-accent: #ffffff;
+
+  /* ---------- 强调色填充 ----------
+     不直接使用 --accent，而是跟随 --ui-alpha 变化：
+     设置背景图片/视频后，按钮、导航选中项、标签等也不会再是一整块
+     不透明色把背景媒体挡住 */
+  --accent-fill: rgba(var(--accent-rgb), calc(0.35 + 0.65 * var(--ui-alpha)));
+  --accent-fill-hover: rgba(var(--accent-rgb), calc(0.5 + 0.5 * var(--ui-alpha)));
+  --danger-rgb: 179, 38, 30;
+  --danger-fill: rgba(var(--danger-rgb), calc(0.4 + 0.6 * var(--ui-alpha)));
+  --danger-fill-hover: rgba(var(--danger-rgb), calc(0.55 + 0.45 * var(--ui-alpha)));
+  --danger: #E84C3D;
+  --danger-text: #FF8A80;
+  --danger-soft: rgba(232, 76, 61, 0.16);
+  --warn: #E5A54D;
+  --warn-rgb: 229, 165, 77;
+  --warn-fill: rgba(var(--warn-rgb), calc(0.15 + 0.25 * var(--ui-alpha)));
+  --warn-text: #F5C06B;
+  --warn-soft: rgba(245, 166, 35, 0.12);
+  --warn-line: rgba(245, 166, 35, 0.35);
+
+  /* ---------- 由透明度派生的实际颜色 ---------- */
+  --bg: rgba(var(--bg-rgb), var(--ui-alpha));
+  --surface: rgba(var(--surface-rgb), var(--ui-alpha));
+  --surface-alt: rgba(var(--surface-alt-rgb), var(--ui-alpha));
+  --border: rgba(var(--border-rgb), calc(0.25 + 0.75 * var(--ui-alpha)));
+  --border-hover: rgba(var(--border-hover-rgb), calc(0.25 + 0.75 * var(--ui-alpha)));
+  --hover: rgba(var(--hover-rgb), var(--ui-alpha));
+  --btn-hover: rgba(var(--btn-hover-rgb), var(--ui-alpha));
+  --btn-pressed: rgba(var(--btn-pressed-rgb), var(--ui-alpha));
+
+  --text: #EDEDF2;
+  --text-muted: #9AA0AE;
+  --card-shadow: 0 4px 32px rgba(0, 0, 0, 0.30);
+  --font: "Microsoft YaHei UI", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ============ 背景媒体模式（设置了图片/视频） ============
+   所有主要面板变为半透明 + 毛玻璃，让背景媒体透出来 */
+html.media-mode .titlebar,
+html.media-mode .sidebar,
+html.media-mode .card,
+html.media-mode .listbox,
+html.media-mode .dock-panel,
+html.media-mode .combobox .menu,
+html.media-mode .combobox .trigger,
+html.media-mode .loader-card,
+html.media-mode .skin-card,
+html.media-mode .segmented,
+html.media-mode .modal,
+html.media-mode .theme-swatch,
+html.media-mode .bg-preview {
+  backdrop-filter: blur(18px) saturate(1.45);
+  -webkit-backdrop-filter: blur(18px) saturate(1.45);
+}
+
+/* 背景媒体模式下，所有“实心”控件一律降为半透明，
+   避免出现遮挡背景的死角（按钮 / 输入框 / 标签 / 选中态 / 进度条…） */
+html.media-mode .btn,
+html.media-mode .textbox,
+html.media-mode .chip,
+html.media-mode .vnav,
+html.media-mode .listbox-item,
+html.media-mode .badge,
+html.media-mode .progressbar,
+html.media-mode .slider::-webkit-slider-runnable-track,
+html.media-mode .stage-item,
+html.media-mode .loader-card .radio,
+html.media-mode .checkbox .box,
+html.media-mode .switch .track {
+  transition: background .16s ease;
+}
+html.media-mode .listbox-item.selected .muted { color: rgba(255, 255, 255, .78); }
+
+/* ============ WinUIonWeb Button 全局修正 ============
+   组件库会给 Button 写内联 place-self（来自 HorizontalAlignment），
+   在 flex 纵向容器里 align-self:center 会把按钮压成内容宽（窗口非最大化时尤其明显）。
+   组件根元素拿不到 Vue scoped 的 data-v 属性，这些规则必须放在全局。 */
+.launch-btn {
+  place-self: stretch !important;
+  margin-top: 6px;
+  width: 100%;
+}
+/* 取消按钮（紧贴在启动按钮下方，仅在 launching 时显示） */
+.cancel-btn {
+  place-self: stretch !important;
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* ============ 普通按钮 FlatButton ============ */
+.btn {
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface-alt);
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background .12s ease, color .12s ease, box-shadow .12s ease;
+}
+.btn:hover { background: var(--btn-hover); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.btn:active { background: var(--btn-pressed); }
+.btn:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+.btn:disabled { opacity: .4; cursor: default; box-shadow: none; }
+
+/* ============ 主按钮 AccentButton ============ */
+.btn.accent {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow: 0 2px 10px var(--accent-glow);
+}
+.btn.accent:hover { background: var(--accent-fill-hover); box-shadow: 0 4px 18px var(--accent-glow); }
+.btn.accent:active { background: var(--accent-fill); }
+
+/* 幽灵按钮 */
+.btn.ghost {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.btn.ghost:hover { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* 危险按钮 */
+.btn.danger { background: var(--danger-fill); color: #fff; }
+.btn.danger:hover { background: var(--danger-fill-hover); }
+
+/* ============ 文本框 FlatTextBox ============ */
+.textbox {
+  width: 100%;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+.textbox::placeholder { color: var(--text-muted); }
+.textbox:hover { border-color: var(--border-hover); }
+.textbox:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.textbox:disabled { opacity: .5; }
+
+textarea.textbox { resize: vertical; line-height: 1.55; }
+
+/* ============ 复选框 FlatCheckBox ============ */
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+}
+.checkbox input { display: none; }
+.checkbox .box {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  border-radius: 5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .12s ease, border-color .12s ease, box-shadow .12s ease;
+}
+.checkbox .box svg { opacity: 0; transition: opacity .12s ease; }
+.checkbox:hover .box { border-color: var(--accent); }
+.checkbox input:checked + .box {
+  background: var(--accent-fill);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.checkbox input:checked + .box svg { opacity: 1; }
+.checkbox.disabled { opacity: .45; cursor: default; }
+.checkbox.disabled:hover .box { border-color: var(--border); }
+
+/* ============ 开关 Switch ============ */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.switch input { display: none; }
+.switch .track {
+  width: 42px;
+  height: 22px;
+  flex: 0 0 42px;
+  border-radius: 11px;
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--border);
+  position: relative;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+.switch .track i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: transform .16s ease, background .16s ease;
+}
+.switch input:checked + .track { background: var(--accent-fill); box-shadow: 0 0 0 3px var(--accent-soft); }
+.switch input:checked + .track i { transform: translateX(20px); background: #fff; }
+.switch.disabled { opacity: .45; cursor: default; }
+
+/* ============ 列表框 FlatListBox ============ */
+.listbox {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  overflow-y: auto;
+}
+.listbox-item {
+  border-radius: 7px;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: background .12s ease, box-shadow .12s ease;
+}
+.listbox-item:hover { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.listbox-item.selected { background: var(--accent-fill); color: var(--on-accent); }
+.listbox-item.selected .muted { color: rgba(255, 255, 255, .8); }
+
+/* ============ 进度条 FlatProgressBar ============ */
+.progressbar {
+  height: 6px;
+  width: 100%;
+  background: var(--surface-alt);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.progressbar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover));
+  border-radius: 3px;
+  transition: width .25s ease;
+}
+.progressbar.thick { height: 10px; border-radius: 5px; }
+.progressbar.indeterminate > span {
+  width: 35% !important;
+  animation: pb-slide 1.1s ease-in-out infinite;
+}
+@keyframes pb-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(320%); }
+}
+
+/* ============ 组合框 FlatComboBox ============ */
+.combobox {
+  position: relative;
+  width: 100%;
+  user-select: none;
+}
+.combobox .trigger {
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  padding: 9px 34px 9px 12px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 13px;
+  transition: border-color .12s ease, box-shadow .12s ease;
+}
+.combobox .trigger .value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.combobox .trigger .value.placeholder { color: var(--text-muted); }
+.combobox .trigger svg {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  stroke: var(--text-muted);
+  transition: stroke .12s ease;
+}
+.combobox:hover .trigger,
+.combobox.open .trigger { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.combobox:hover .trigger svg,
+.combobox.open .trigger svg { stroke: var(--accent); }
+.combobox .menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  box-shadow: var(--card-shadow);
+  z-index: 60;
+}
+.combobox .option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 7px;
+  margin: 2px 0;
+  padding: 9px 12px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.combobox .option:hover { background: var(--accent-soft); }
+.combobox .option.selected { background: var(--surface); }
+.combobox .option .tick { opacity: 0; stroke: var(--accent); flex: 0 0 auto; }
+.combobox .option.selected .tick { opacity: 1; }
+
+/* ============ 左侧导航 NavButton ============ */
+.navbtn {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  margin: 3px 8px;
+  padding: 11px 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+  position: relative;
+  transition: background .12s ease, color .12s ease;
+}
+.navbtn:hover { background: var(--accent-soft); color: var(--text); }
+.navbtn.active { background: var(--accent-fill); color: var(--on-accent); }
+.navbtn.active::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent-glow);
+}
+.navbtn .icon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  fill: currentColor;
+}
+.navbtn .label { margin-left: 10px; font-size: 13px; }
+
+/* ============ 药丸式分类标签 ChipButton ============
+   已换成 WinUIonWeb Button（Subtle/AccentButtonStyle），这里只保留排版间距，
+   背景/边框/悬浮/按下/选中配色全部交给组件库（跟随全局强调色） */
+.chip {
+  margin: 0 8px 8px 0;
+  place-self: start stretch;
+}
+
+/* ============ 竖向分类按钮 VerticalNavButton ============
+   同上：仅保留排版，配色交给 WinUI Button 样式 */
+.vnav {
+  width: 100%;
+  margin-bottom: 4px;
+  place-self: stretch !important;
+}
+
+/* ============ 加载器卡片 LoaderCard ============ */
+.loader-card {
+  display: flex;
+  gap: 12px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1.5px solid transparent;
+  padding: 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+}
+.loader-card:hover { background: var(--accent-soft); }
+.loader-card.active { border-color: var(--accent); background: var(--accent-soft); }
+.loader-card .radio {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color .12s ease;
+}
+.loader-card.active .radio { border-color: var(--accent); }
+.loader-card .radio i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  transform: scale(0);
+  transition: transform .12s ease;
+}
+.loader-card.active .radio i { transform: scale(1); }
+.loader-card .body { flex: 1; min-width: 0; }
+
+/* ============ 卡片 Card ============ */
+.card {
+  background: var(--surface);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: var(--card-shadow);
+  border: 1px solid rgba(var(--border-rgb), calc(0.4 * var(--ui-alpha)));
+}
+
+/* ============ 滑块 Slider ============ */
+.slider {
+  width: 100%;
+  height: 20px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-alt);
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  border: 2px solid var(--on-accent);
+  box-shadow: 0 1px 6px var(--accent-glow);
+}
+.slider:disabled::-webkit-slider-thumb { background: var(--text-muted); box-shadow: none; }
+
+/* ============ 通用文本 ============ */
+.muted { color: var(--text-muted); }
+.title-xl { font-size: 26px; font-weight: 700; letter-spacing: .3px; }
+.title-lg { font-size: 18px; font-weight: 700; }
+.title-md { font-size: 16px; font-weight: 600; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ============ 徽标 ============ */
+.badge {
+  display: inline-block;
+  font-size: 10px;
+  border-radius: 3px;
+  padding: 1px 5px;
+  background: var(--surface-alt);
+  color: var(--text-muted);
+}
+.badge.accent { background: var(--accent-fill); color: var(--on-accent); }
+.badge.soft { background: var(--accent-soft); color: var(--accent); }
+
+/* ============ 分段控件 Segmented ============
+   外框保留分组视觉，内部 .seg 已是 WinUIonWeb Button，
+   自绘的背景/悬浮/选中态全部移除，由组件库跟随强调色渲染 */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.segmented .seg {
+  margin: 0;
+  place-self: stretch;
+}
+
+/* ============ WinUI ListView（下载面板列表） ============
+   ItemTemplate 内的虚拟节点拿不到面板组件的 data-v，行样式必须放全局 */
+.win-listview {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 4px;
+  overflow-y: auto;
+}
+.mod-row { display: flex; gap: 10px; align-items: flex-start; }
+.mod-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+.mod-icon img { width: 100%; height: 100%; object-fit: cover; }
+.mod-body { flex: 1; min-width: 0; }
+.mod-title { font-weight: 600; }
+.mod-desc { font-size: 11px; margin-top: 2px; }
+.mod-sources { display: flex; gap: 5px; margin-top: 3px; }
+.mod-stats { font-size: 10px; margin-top: 3px; }
+
+/* ============ 弹窗 Modal ============ */
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(0, 0, 0, .55);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+}
+.modal {
+  width: 100%;
+  max-width: 620px;
+  max-height: 82vh;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .55);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 12px;
+}
+.modal-body { padding: 0 20px 4px; overflow-y: auto; flex: 1; min-height: 0; }
+.modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 20px 18px;
+}
+.modal .icon-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal .icon-close:hover { background: var(--hover); color: var(--text); }
+
+/* ============ 启动阶段列表 ============ */
+.stage-list { display: flex; flex-direction: column; gap: 2px; }
+.stage-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: background .16s ease, color .16s ease;
+}
+.stage-item.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.stage-item.done { color: var(--text-muted); }
+.stage-item.failed { background: var(--danger-soft); color: var(--danger-text); }
+.stage-dot {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.stage-item.active .stage-dot { border-color: var(--accent); color: var(--accent); }
+.stage-item.done .stage-dot { border-color: var(--accent); background: var(--accent-fill); color: var(--on-accent); }
+.stage-item.failed .stage-dot { border-color: var(--danger); background: var(--danger); color: #fff; }
+.stage-item .stage-time { margin-left: auto; font-size: 11px; opacity: .7; }
+
+/* ============ 旋转加载 ============ */
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  animation: spin .8s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ============ Minecraft 头像（含外层/耳朵） ============ */
+.avatar-head {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.avatar-head canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  display: block;
+}
+
+/* ============ 皮肤卡片 ============ */
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+}
+.skin-card {
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 2px solid transparent;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform .12s ease, border-color .12s ease, background .12s ease;
+}
+.skin-card:hover { transform: translateY(-2px); background: var(--accent-soft); }
+.skin-card.active { border-color: var(--accent); background: var(--accent-soft); }
+.skin-card .name { font-size: 11px; color: var(--text-muted); text-align: center; }
+
+/* ============ 滚动条（WinUI ScrollThumb 风格） ============ */
+html,
+body,
+.listbox,
+.pane-scroll,
+.dock-list,
+.modal-body,
+.rt-picker-body,
+.combobox .menu {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(69, 70, 83, .5) transparent;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(69, 70, 83, .5);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-fill);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ============ 过渡 ============ */
+.fade-enter-active,
+.fade-leave-active { transition: opacity .18s ease; }
+.fade-enter-from,
+.fade-leave-to { opacity: 0; }
+
+.panel-enter-active { transition: opacity .18s ease, transform .18s ease; }
+/* out-in 模式下离场元素仍是唯一在场元素，保持文档流内淡出即可；
+   之前用 position:absolute; inset:0 会贴到 padding 盒原点（内容区有 20px padding），
+   导致切换瞬间旧界面向左上跳 20px */
+.panel-leave-active { transition: opacity .12s ease; }
+.panel-enter-from { opacity: 0; transform: translateY(6px); }
+.panel-leave-to { opacity: 0; }
+
+/* =========================================================
+   通用提示条 Notice
+   ========================================================= */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text-muted);
+}
+.notice.accent { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--text); }
+.notice.warn { background: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn-line); color: var(--warn-text); }
+.notice .dot { flex: 0 0 auto; margin-top: 5px; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* =========================================================
+   个性化面板：主题色 / 背景预览
+   ========================================================= */
+.theme-swatch {
+  position: relative;
+  overflow: hidden;
+}
+.theme-swatch .tick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .92);
+  color: #1B1C22;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(.6);
+  transition: opacity .14s ease, transform .14s ease;
+}
+.theme-swatch.active .tick { opacity: 1; transform: scale(1); }
+.theme-swatch:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+
+.bg-preview {
+  margin-top: 10px;
+  height: 108px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background-color: var(--surface-alt);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  overflow: hidden;
+}
+.bg-preview .tag {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .55);
+  color: #fff;
+}
+.bg-preview.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-size: 12px;
+  background-image: none;
+}
+
+/* 透明强度实时预览条 */
+.alpha-preview {
+  margin-top: 10px;
+  height: 56px;
+  border-radius: 10px;
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, .06) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, .06) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, .06) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, .06) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  border: 1px solid var(--border);
+}
+.alpha-preview .sample {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* 折叠分组标题 */
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 0 10px;
+}
+.group-head .title-md { margin: 0; }
+.group-head .line { flex: 1; height: 1px; background: var(--border); }
+
+/* 开关行 */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.switch-row .desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.6; }
+
+/* ============ v2 主题：毛玻璃模式 ==================== */
+html.glass-mode .titlebar,
+html.glass-mode .sidebar,
+html.glass-mode .card,
+html.glass-mode .listbox,
+html.glass-mode .dock-panel,
+html.glass-mode .modal,
+html.glass-mode .bg-preview {
+  backdrop-filter: blur(var(--glass-blur, 20px)) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 20px)) saturate(1.5);
+}
+
+/* ============ v2 主题：自定义过渡时长 ==================== */
+*, *::before, *::after {
+  transition-duration: var(--transition-duration, 0.15s) !important;
+}
+
+/* ============ v2 主题：动态 accent glow 动画 ==================== */
+@keyframes v2-accent-pulse {
+  0%, 100% { box-shadow: 0 0 8px var(--accent-glow), 0 2px 10px var(--accent-glow); }
+  50% { box-shadow: 0 0 20px var(--accent-glow), 0 2px 16px var(--accent-glow); }
+}
+.btn.accent.v2-glow,
+html.accent-glow-on .btn.accent { animation: v2-accent-pulse var(--accent-anim-delay, 2s) ease-in-out infinite; }
+
+/* ============ v2 主题：猫爪光标 ==================== */
+html.paw-cursor * { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ccircle cx='6' cy='5' r='3.5' fill='%23FF6B9D'/%3E%3Ccircle cx='12' cy='3' r='3.5' fill='%23FF6B9D'/%3E%3Ccircle cx='18' cy='5' r='3.5' fill='%23FF6B9D'/%3E%3Cpath d='M4 10 Q2 16 6 18 Q10 20 12 16 Q14 20 18 18 Q22 16 20 10' fill='%23FF6B9D'/%3E%3C/svg%3E") 12 12, pointer; }
+
+/* ============ v2 主题：滚动条样式 ==================== */
+html.scrollbar-thin ::-webkit-scrollbar { width: 6px; height: 6px; }
+html.scrollbar-thin ::-webkit-scrollbar-thumb { border-radius: 3px; }
+html.scrollbar-rounded ::-webkit-scrollbar-thumb { border-radius: 999px; }
+html.scrollbar-neon ::-webkit-scrollbar-thumb {
+  background: var(--accent, #4C8BF5) !important;
+  border-radius: 0;
+  box-shadow: 0 0 6px var(--accent-glow, rgba(76,139,245,0.5));
+}
+
+/* ============ v2 主题：按钮圆角 ==================== */
+.btn { border-radius: var(--button-radius, 6px) !important; }
+.textbox { border-radius: var(--input-radius, 4px) !important; }
+.listbox { border-radius: var(--input-radius, 4px) !important; }
+
+/* ============ v2 主题：卡片形状 ==================== */
+html.shape-pill .card { border-radius: 999px !important; }
+html.shape-square .card { border-radius: 2px !important; }
+
+/* ============ v2 主题：带描边发光 ==================== */
+.border-glow,
+html.border-glow-on .card { box-shadow: 0 0 0 1px var(--accent-line), 0 0 12px var(--accent-glow) !important; }
+
+/* ============ v2 主题：导航按钮样式（navButtonStyle）===== */
+html.navstyle-ghost .win-nav-item.is-selected {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+html.navstyle-pill .win-nav-item.is-selected {
+  border-radius: 999px;
+  background: var(--accent-soft) !important;
+  color: var(--accent) !important;
+}
+
+/* ============ v2 主题：标题栏装饰 / 角落装饰 ============ */
+.titlebar-decor { margin-left: 8px; font-size: 14px; line-height: 1; }
+.corner-decor {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  z-index: 30;
+  font-size: 22px;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+/* ============ v2 主题：点击涟漪 ==================== */
+html.ripple-effect .btn::after,
+html.ripple-effect .navbtn::after,
+html.ripple-effect .win-nav-item::after,
+html.ripple-effect .listbox-item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255,255,255,0.25) 0%, transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+html.ripple-effect .btn:active::after,
+html.ripple-effect .navbtn:active::after,
+html.ripple-effect .win-nav-item:active::after,
+html.ripple-effect .listbox-item:active::after {
+  opacity: 1;
+  transition: opacity 0.05s;
+}
+.btn, .navbtn, .listbox-item { position: relative; overflow: hidden; }
+
+/* ============ v2 主题：按钮全局形态（buttonStyle）=======
+   作用于组件库 Button（.win-btn）与旧 .btn，一次覆盖所有按钮；
+   html 上的 btnstyle-* 类由 applyV2Overrides() 切换，非 flat 时全部复位 */
+html.btnstyle-soft .win-btn,
+html.btnstyle-soft .btn {
+  border-radius: 999px;
+  background: var(--accent-soft) !important;
+  border-color: transparent !important;
+  color: var(--accent) !important;
+}
+html.btnstyle-soft .win-btn:hover,
+html.btnstyle-soft .btn:hover {
+  background: rgba(var(--accent-rgb), 0.26) !important;
+}
+
+html.btnstyle-outline .win-btn,
+html.btnstyle-outline .btn {
+  background: transparent !important;
+  border-color: var(--accent-line) !important;
+  color: var(--accent) !important;
+}
+html.btnstyle-outline .win-btn:hover,
+html.btnstyle-outline .btn:hover {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent) !important;
+}
+
+html.btnstyle-glow .win-btn.AccentButtonStyle,
+html.btnstyle-glow .btn.accent {
+  animation: theme-btn-glow var(--accent-anim-delay, 2s) ease-in-out infinite;
+}
+html.btnstyle-glow .win-btn,
+html.btnstyle-glow .btn {
+  box-shadow: 0 0 calc(14px * var(--theme-btn-glow, 0.5)) var(--accent-glow);
+}
+@keyframes theme-btn-glow {
+  0%, 100% { box-shadow: 0 0 calc(8px * var(--theme-btn-glow, 0.5)) var(--accent-glow); }
+  50% { box-shadow: 0 0 calc(22px * var(--theme-btn-glow, 0.5)) var(--accent-glow); }
+}
+
+html.btnstyle-glass .win-btn,
+html.btnstyle-glass .btn {
+  background: rgba(255, 255, 255, 0.10) !important;
+  backdrop-filter: blur(10px) saturate(1.4);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: var(--text) !important;
+}
+html.btnstyle-glass .win-btn.AccentButtonStyle,
+html.btnstyle-glass .btn.accent {
+  background: rgba(var(--accent-rgb), 0.34) !important;
+  color: var(--on-accent) !important;
+}
+html.btnstyle-glass .win-btn:hover,
+html.btnstyle-glass .btn:hover { background: rgba(255, 255, 255, 0.18) !important; }
+
+html.btnstyle-gradient .win-btn,
+html.btnstyle-gradient .btn {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.9), rgba(var(--accent-rgb), 0.55)) !important;
+  border-color: transparent !important;
+  color: var(--on-accent) !important;
+}
+html.btnstyle-gradient .win-btn:hover,
+html.btnstyle-gradient .btn:hover {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 1), rgba(var(--accent-rgb), 0.7)) !important;
+  filter: brightness(1.08);
+}
+html.btnstyle-gradient .win-btn:disabled,
+html.btnstyle-gradient .btn:disabled { filter: grayscale(0.7); opacity: 0.55; }
+
+html.btnstyle-neumorphic .win-btn,
+html.btnstyle-neumorphic .btn {
+  background: var(--surface) !important;
+  border-color: transparent !important;
+  box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.35), -3px -3px 8px rgba(255, 255, 255, 0.05) !important;
+  color: var(--text) !important;
+}
+html.btnstyle-neumorphic .win-btn:hover,
+html.btnstyle-neumorphic .btn:hover {
+  box-shadow: 6px 6px 14px rgba(0, 0, 0, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.07) !important;
+}
+html.btnstyle-neumorphic .win-btn:active,
+html.btnstyle-neumorphic .btn:active {
+  box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.45), inset -2px -2px 6px rgba(255, 255, 255, 0.05) !important;
+}
+html.btnstyle-neumorphic .win-btn.AccentButtonStyle,
+html.btnstyle-neumorphic .btn.accent {
+  background: linear-gradient(145deg, rgba(var(--accent-rgb), 0.85), rgba(var(--accent-rgb), 0.6)) !important;
+}
+
+/* ============ v2 主题：按钮图标内容（buttonIcons）=======
+   给按钮打 data-btn-icon 标记（模板里由 buttonIcon(slot) 计算），
+   通过 ::before 把图标字符画在按钮文字前；未标记的按钮不生效 */
+.win-btn[data-btn-icon]::before,
+.btn[data-btn-icon]::before {
+  content: attr(data-btn-icon);
+  margin-right: 6px;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+/* ============ v2 主题：漂浮装饰（突破窗口扁平限制）=======
+   在窗口内漂浮的动态元素：小猫娘、花瓣、猫爪等。
+   元素由 App.vue 按 store.floatDecorations 渲染，样式与动画在此 */
+.float-decor {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  line-height: 1;
+  will-change: transform, opacity;
+}
+
+/* 位移向量 --dx/--dy 与目标透明度 --op 由渲染时按 from/to 计算后写入元素 */
+/* 漂浮 + 轻微左右摇摆 */
+@keyframes floatSwim {
+  0%   { transform: translate3d(0, 0, 0) rotate(-6deg); opacity: 0; }
+  8%   { opacity: var(--op, 1); }
+  50%  { transform: translate3d(calc(var(--dx, 0px) * 0.5 + 24px), calc(var(--dy, -115vh) * 0.5), 0) rotate(8deg); }
+  92%  { opacity: var(--op, 1); }
+  100% { transform: translate3d(var(--dx, 0px), var(--dy, -115vh), 0) rotate(-4deg); opacity: 0; }
+}
+/* 左右摇摆式漂浮 */
+@keyframes floatSway {
+  0%   { transform: translate3d(0, 0, 0) rotate(-8deg); opacity: 0; }
+  10%  { opacity: var(--op, 1); }
+  50%  { transform: translate3d(calc(var(--dx, 0px) * 0.5 - 30px), calc(var(--dy, -115vh) * 0.5), 0) rotate(8deg); }
+  90%  { opacity: var(--op, 1); }
+  100% { transform: translate3d(var(--dx, 0px), var(--dy, -115vh), 0) rotate(-6deg); opacity: 0; }
+}
+/* 弹跳式漂浮 */
+@keyframes floatBounce {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  10%  { opacity: var(--op, 1); }
+  25%  { transform: translate3d(calc(var(--dx, 0px) * 0.25 + 10px), calc(var(--dy, -115vh) * 0.3), 0); }
+  50%  { transform: translate3d(calc(var(--dx, 0px) * 0.5 - 8px), calc(var(--dy, -115vh) * 0.55), 0); }
+  75%  { transform: translate3d(calc(var(--dx, 0px) * 0.75 + 12px), calc(var(--dy, -115vh) * 0.8), 0); }
+  90%  { opacity: var(--op, 1); }
+  100% { transform: translate3d(var(--dx, 0px), var(--dy, -115vh), 0); opacity: 0; }
+}
+/* 慢速飘移（更柔和，适合花瓣） */
+@keyframes floatDrift {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  12%  { opacity: var(--op, 0.95); }
+  50%  { transform: translate3d(calc(var(--dx, 0px) * 0.5 - 24px), calc(var(--dy, -115vh) * 0.5), 0) rotate(180deg); }
+  88%  { opacity: var(--op, 0.95); }
+  100% { transform: translate3d(var(--dx, 0px), var(--dy, -115vh), 0) rotate(360deg); opacity: 0; }
+}
+/* 原地上下浮动（挂在固定角落的装饰） */
+@keyframes floatBob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); opacity: 0; }
+  10%      { opacity: var(--op, 0.9); }
+  90%      { opacity: var(--op, 0.9); }
+  50%      { transform: translateY(-14px) rotate(4deg); opacity: var(--op, 0.9); }
+}
+/* 原地旋转 */
+@keyframes floatSpin {
+  0%   { transform: rotate(0deg) scale(1); opacity: 0; }
+  10%  { opacity: var(--op, 0.9); }
+  50%  { transform: rotate(180deg) scale(1.08); opacity: var(--op, 0.9); }
+  90%  { opacity: var(--op, 0.9); }
+  100% { transform: rotate(360deg) scale(1); opacity: 0; }
+}

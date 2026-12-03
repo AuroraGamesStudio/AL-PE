@@ -1,0 +1,46 @@
+/**
+ * 下载镜像切换：官方源 <-> BMCLAPI（国内加速）
+ */
+export class MirrorService {
+  static useMirror = true
+
+  static OFFICIAL_MANIFEST = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
+  static MIRROR_MANIFEST = 'https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json'
+
+  static RULES = [
+    ['https://launchermeta.mojang.com', 'https://bmclapi2.bangbang93.com'],
+    ['https://piston-meta.mojang.com', 'https://bmclapi2.bangbang93.com'],
+    ['https://launcher.mojang.com', 'https://bmclapi2.bangbang93.com'],
+    ['https://libraries.minecraft.net', 'https://bmclapi2.bangbang93.com/maven'],
+    ['https://maven.minecraftforge.net', 'https://bmclapi2.bangbang93.com/maven'],
+    ['https://files.minecraftforge.net/maven', 'https://bmclapi2.bangbang93.com/maven'],
+    ['https://cdn.jsdelivr.net/gh/Furry-Xiyi/WinUIonWeb', ''], // 本地使用
+  ]
+
+  static rewrite(url) {
+    if (!this.useMirror || !url) return url
+    for (const [from, to] of this.RULES) {
+      if (url.toLowerCase().startsWith(from.toLowerCase())) {
+        return to + url.slice(from.length)
+      }
+    }
+    return url
+  }
+
+  static get manifestUrl() {
+    return this.useMirror ? this.MIRROR_MANIFEST : this.OFFICIAL_MANIFEST
+  }
+
+  static rewriteCandidates(url) {
+    const mirrored = this.rewrite(url)
+    return mirrored === url ? [url] : [mirrored, url]
+  }
+
+  static manifestCandidates() {
+    return this.useMirror 
+      ? [this.MIRROR_MANIFEST, this.OFFICIAL_MANIFEST]
+      : [this.OFFICIAL_MANIFEST]
+  }
+}
+
+export default MirrorService

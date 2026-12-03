@@ -1,0 +1,25 @@
+/* WinUI 组件库图标字体：Android 上没有 Segoe Fluent Icons，
+   这里把 Windows 字体随应用打包，覆盖组件库的三个图标字体族 */
+@font-face {
+  font-family: 'WinUIOnWebFontIcons';
+  src: url('../assets/fonts/SegoeIcons.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'WinUIOnWebIcons';
+  src: url('../assets/fonts/SegoeIcons.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: 'WinUIOnWebNavigationIcons';
+  src: url('../assets/fonts/SegoeIcons.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}

@@ -1,0 +1,475 @@
+package com.aurorastudio.allaylauncher;
+
+import android.content.Context;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import android.util.Log;
+import android.webkit.WebView;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+
+import java.io.BufferedReader;
+import java.io.DataOutputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Microsoft 正版账号认证服务。
+ *
+ * 完整认证链路：PKCE → 微软 OAuth → Xbox Live → XSTS → Minecraft Token
+ *
+ * @author AuroraStudio
+ */
+public class AuthService {
+
+    private static final String TAG = "AllayLauncher";
+
+    // 临时公用 ClientID（需替换为 Azure 注册的真实 ID）
+    private static final String CLIENT_ID = "00000000402b5328";
+
+    // Android 端重定向地址
+    private static final String REDIRECT_URI = "allaylauncher://auth/callback";
+
+    // OAuth 端点
+    private static final String OAUTH_AUTHORIZE =
+            "https://login.live.com/oauth20_authorize.srf";
+    private static final String OAUTH_TOKEN =
+            "https://login.live.com/oauth20_token.srf";
+
+    // Xbox Live 端点
+    private static final String XBOX_AUTH =
+            "https://user.auth.xboxlive.com/user/authenticate";
+    private static final String XSTS_AUTH =
+            "https://xsts.auth.xboxlive.com/xsts/authorize";
+
+    // Minecraft API
+    private static final String MC_AUTH =
+            "https://api.minecraftservices.com/authentication/login_with_xbox";
+    private static final String MC_PROFILE =
+            "https://api.minecraftservices.com/minecraft/profile";
+    private static final String MC_ENTITLEMENTS =
+            "https://api.minecraftservices.com/entitlements/mcstore";
+
+    private static final String SCOPE = "XboxLive.signin offline_access";
+
+    private final Context context;
+    private final AccountManager accountManager;
+    private final WebView webView;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    public AuthService(Context context, AccountManager accountManager, WebView webView) {
+        this.context = context;
+        this.accountManager = accountManager;
+        this.webView = webView;
+    }
+
+    // ==================== 公开接口 ====================
+
+    /**
+     * 开始 Microsoft OAuth 登录流程（在后台线程执行）。
+     * 通过 WebIntent 打开系统浏览器，用户完成登录后回调到 AuthCallbackActivity。
+     */
+    public void startLogin() {
+        executor.execute(() -> {
+            try {
+                String[] pkce = generatePKCE();
+                String codeVerifier = pkce[0];
+                String codeChallenge = pkce[1];
+
+                // 保存 verifier 供回调时使用
+                accountManager.setPkceVerifier(codeVerifier);
+                Log.i(TAG, "PKCE 已生成，等待回调...");
+
+                // 构造 OAuth 授权 URL
+                String authUrl = OAUTH_AUTHORIZE + "?" + joinParams(
+                        "client_id", CLIENT_ID,
+                        "response_type", "code",
+                        "redirect_uri", Uri.encode(REDIRECT_URI),
+                        "scope", Uri.encode(SCOPE),
+                        "code_challenge", Uri.encode(codeChallenge),
+                        "code_challenge_method", "S256"
+                );
+
+                Log.i(TAG, "打开浏览器: " + authUrl);
+
+                // 在打开浏览器前，注册待处理的回调
+                AuthCallbackActivity.setPendingCallback(new AuthCallbackActivity.CallbackPending() {
+                    @Override
+                    public void onResult(String code) {
+                        completeLogin(code);
+                    }
+                    @Override
+                    public void onError(String error) {
+                        notifyError("登录被取消: " + error);
+                    }
+                });
+
+                // 通过 Intent 打开系统浏览器
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    android.content.Intent intent = new android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse(authUrl));
+                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(intent);
+                });
+
+            } catch (Exception e) {
+                Log.e(TAG, "启动登录失败", e);
+                notifyError(e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * 用授权码换取 Microsoft Access Token，然后完成 Xbox Live → XSTS → Minecraft 链路。
+     * 由 AuthCallbackActivity 在收到回调后调用。
+     */
+    public void completeLogin(String authCode) {
+        executor.execute(() -> {
+            try {
+                String codeVerifier = accountManager.getPkceVerifier();
+                if (codeVerifier == null) {
+                    notifyError("未找到 PKCE verifier，请重新登录");
+                    return;
+                }
+
+                // 1. 微软 token
+                JsonObject msToken = requestMsToken(authCode, codeVerifier);
+                String msAccessToken = msToken.get("access_token").getAsString();
+
+                // 2. Xbox Live 认证
+                JsonObject xboxResp = requestXboxAuth(msAccessToken);
+                JsonObject responseData = xboxResp.getAsJsonObject("ResponseData");
+                String xboxToken = responseData.get("Token").getAsString();
+                JsonArray xui = responseData.getAsJsonObject("DisplayClaims")
+                        .getAsJsonArray("xui");
+                String uhs = xui.get(0).getAsJsonObject().get("uhs").getAsString();
+
+                // 3. XSTS 认证
+                JsonObject xstsResp = requestXstsAuth(xboxToken);
+                String xstsToken = xstsResp.getAsJsonObject("ResponseData")
+                        .get("Token").getAsString();
+
+                // 4. Minecraft token
+                String identityToken = "XBL3.0 x=" + uhs + ";" + xstsToken;
+                JsonObject mcResp = requestMcToken(identityToken);
+                String mcAccessToken = mcResp.get("access_token").getAsString();
+
+                // 5. 获取玩家信息
+                JsonObject profile = requestMcProfile(mcAccessToken);
+                String playerName = profile.get("name").getAsString();
+                String playerUuid = profile.get("id").getAsString();
+
+                // 6. 校验是否拥有游戏（可选）
+                boolean hasGame = checkOwnership(mcAccessToken);
+                if (!hasGame) {
+                    Log.w(TAG, "账号未拥有 Minecraft 所有权");
+                }
+
+                // 7. 保存账号
+                MinecraftAccount account = new MinecraftAccount();
+                account.name = playerName;
+                account.uuid = playerUuid;
+                account.accessToken = mcAccessToken;
+                account.msaRefreshToken = msToken.get("refresh_token").getAsString();
+                account.clientId = CLIENT_ID;
+                account.isMicrosoft = true;
+                accountManager.saveAccount(account);
+
+                // 8. 回调前端
+                JsonObject result = new JsonObject();
+                result.addProperty("name", playerName);
+                result.addProperty("uuid", playerUuid);
+                result.addProperty("accessToken", mcAccessToken);
+                result.addProperty("isMicrosoft", true);
+                notifySuccess(result);
+
+                Log.i(TAG, "登录成功: " + playerName + " (" + playerUuid + ")");
+
+            } catch (Exception e) {
+                Log.e(TAG, "登录完成失败", e);
+                notifyError(e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * 使用保存的 refreshToken 刷新 Minecraft 账号。
+     */
+    public void refreshAccount() {
+        executor.execute(() -> {
+            try {
+                MinecraftAccount account = accountManager.getAccount();
+                if (account == null || account.msaRefreshToken == null) {
+                    notifyError("没有可用的刷新令牌");
+                    return;
+                }
+
+                // 1. 用 refreshToken 直接换新的微软 token
+                JsonObject msToken = refreshToken(account.msaRefreshToken);
+                String msAccessToken = msToken.get("access_token").getAsString();
+
+                // 2. Xbox Live
+                JsonObject xboxResp = requestXboxAuth(msAccessToken);
+                JsonObject responseData = xboxResp.getAsJsonObject("ResponseData");
+                String xboxToken = responseData.get("Token").getAsString();
+                JsonArray xui = responseData.getAsJsonObject("DisplayClaims")
+                        .getAsJsonArray("xui");
+                String uhs = xui.get(0).getAsJsonObject().get("uhs").getAsString();
+
+                // 3. XSTS
+                JsonObject xstsResp = requestXstsAuth(xboxToken);
+                String xstsToken = xstsResp.getAsJsonObject("ResponseData")
+                        .get("Token").getAsString();
+
+                // 4. Minecraft token
+                String identityToken = "XBL3.0 x=" + uhs + ";" + xstsToken;
+                JsonObject mcResp = requestMcToken(identityToken);
+                String mcAccessToken = mcResp.get("access_token").getAsString();
+
+                // 5. 更新本地存储
+                account.accessToken = mcAccessToken;
+                account.msaRefreshToken = msToken.get("refresh_token").getAsString();
+                accountManager.saveAccount(account);
+
+                JsonObject result = new JsonObject();
+                result.addProperty("name", account.name);
+                result.addProperty("uuid", account.uuid);
+                result.addProperty("accessToken", mcAccessToken);
+                result.addProperty("isMicrosoft", true);
+                notifySuccess(result);
+
+                Log.i(TAG, "Token 刷新成功: " + account.name);
+
+            } catch (Exception e) {
+                Log.e(TAG, "Token 刷新失败", e);
+                accountManager.clearAccount();
+                notifyError("Token 刷新失败，请重新登录: " + e.getMessage());
+            }
+        });
+    }
+
+    /**
+     * 检查账号是否拥有 Minecraft。
+     */
+    public boolean checkOwnership(String accessToken) {
+        try {
+            String body = post(MC_ENTITLEMENTS, "", buildAuthHeader(accessToken));
+            JsonObject resp = new Gson().fromJson(body, JsonObject.class);
+            JsonArray items = resp.getAsJsonArray("items");
+            if (items != null) {
+                for (int i = 0; i < items.size(); i++) {
+                    if ("game_minecraft".equals(items.get(i).getAsString())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            Log.w(TAG, "检查所有权失败", e);
+            return false;
+        }
+    }
+
+    // ==================== 内部实现 ====================
+
+    /**
+     * 生成 PKCE 的 code_verifier 和 code_challenge。
+     */
+    private String[] generatePKCE() throws Exception {
+        SecureRandom sr = new SecureRandom();
+        byte[] bytes = new byte[32];
+        sr.nextBytes(bytes);
+        String verifier = Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_WRAP)
+                .replace("=", "");
+
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] hash = md.digest(verifier.getBytes(StandardCharsets.UTF_8));
+        String challenge = Base64.encodeToString(hash, Base64.URL_SAFE | Base64.NO_WRAP)
+                .replace("=", "");
+
+        return new String[]{verifier, challenge};
+    }
+
+    /**
+     * 用授权码换取微软 token。
+     */
+    private JsonObject requestMsToken(String authCode, String codeVerifier) throws Exception {
+        String body = joinParams(
+                "grant_type", "authorization_code",
+                "code", authCode,
+                "redirect_uri", REDIRECT_URI,
+                "client_id", CLIENT_ID,
+                "code_verifier", codeVerifier
+        );
+        String resp = post(OAUTH_TOKEN, body, null);
+        Log.i(TAG, "MS 令牌响应: " + resp.substring(0, Math.min(200, resp.length())));
+        return new Gson().fromJson(resp, JsonObject.class);
+    }
+
+    /**
+     * 使用 refreshToken 换取新的微软 token。
+     */
+    private JsonObject refreshToken(String refreshToken) throws Exception {
+        String body = joinParams(
+                "grant_type", "refresh_token",
+                "refresh_token", refreshToken,
+                "redirect_uri", REDIRECT_URI,
+                "client_id", CLIENT_ID
+        );
+        String resp = post(OAUTH_TOKEN, body, null);
+        return new Gson().fromJson(resp, JsonObject.class);
+    }
+
+    /**
+     * Xbox Live 认证。
+     */
+    private JsonObject requestXboxAuth(String msAccessToken) throws Exception {
+        JsonObject payload = new JsonObject();
+        JsonObject properties = new JsonObject();
+        properties.addProperty("AuthMethod", "RPS");
+        properties.addProperty("SiteName", "user.auth.xboxlive.com");
+        properties.addProperty("RpsTicket", "d=" + msAccessToken);
+        payload.add("Properties", properties);
+        payload.addProperty("RelyingParty", "http://auth.xboxlive.com");
+        payload.addProperty("TokenType", "JWT");
+
+        String resp = post(XBOX_AUTH, payload.toString(), null);
+        return new Gson().fromJson(resp, JsonObject.class);
+    }
+
+    /**
+     * XSTS 认证。
+     */
+    private JsonObject requestXstsAuth(String xboxToken) throws Exception {
+        JsonObject payload = new JsonObject();
+        JsonObject properties = new JsonObject();
+        properties.addProperty("SandboxId", "RETAIL");
+        JsonArray userTokens = new JsonArray();
+        userTokens.add(xboxToken);
+        properties.add("UserTokens", userTokens);
+        payload.add("Properties", properties);
+        payload.addProperty("RelyingParty", "rp://api.minecraftservices.com/");
+        payload.addProperty("TokenType", "JWT");
+
+        String resp = post(XSTS_AUTH, payload.toString(), null);
+        return new Gson().fromJson(resp, JsonObject.class);
+    }
+
+    /**
+     * 用 Xbox token 换取 Minecraft access_token。
+     */
+    private JsonObject requestMcToken(String identityToken) throws Exception {
+        JsonObject payload = new JsonObject();
+        payload.addProperty("identityToken", identityToken);
+        String resp = post(MC_AUTH, payload.toString(), null);
+        return new Gson().fromJson(resp, JsonObject.class);
+    }
+
+    /**
+     * 获取 Minecraft 玩家 profile（名称和 UUID）。
+     */
+    private JsonObject requestMcProfile(String accessToken) throws Exception {
+        String resp = get(MC_PROFILE, buildAuthHeader(accessToken));
+        return new Gson().fromJson(resp, JsonObject.class);
+    }
+
+    // ==================== HTTP 工具方法 ====================
+
+    private String get(String urlStr, String authHeader) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(15000);
+        if (authHeader != null) conn.setRequestProperty("Authorization", authHeader);
+        return readResponse(conn);
+    }
+
+    private String post(String urlStr, String body, String authHeader) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod("POST");
+        conn.setDoOutput(true);
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(15000);
+        if (authHeader != null) conn.setRequestProperty("Authorization", authHeader);
+        conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+        conn.setRequestProperty("Content-Length", String.valueOf(body.getBytes(StandardCharsets.UTF_8).length));
+        try (DataOutputStream os = new DataOutputStream(conn.getOutputStream())) {
+            os.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+        return readResponse(conn);
+    }
+
+    private String readResponse(HttpURLConnection conn) throws Exception {
+        int code = conn.getResponseCode();
+        BufferedReader br = new BufferedReader(new InputStreamReader(
+                code >= 400 ? conn.getErrorStream() : conn.getInputStream(),
+                StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = br.readLine()) != null) sb.append(line);
+        br.close();
+        if (code >= 400) {
+            throw new Exception("HTTP " + code + ": " + sb.toString());
+        }
+        return sb.toString();
+    }
+
+    private String buildAuthHeader(String accessToken) {
+        return "Bearer " + accessToken;
+    }
+
+    private String joinParams(String... pairs) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < pairs.length; i += 2) {
+            if (i > 0) sb.append('&');
+            sb.append(pairs[i]).append('=').append(pairs[i + 1]);
+        }
+        return sb.toString();
+    }
+
+    // ==================== 回调通知 ====================
+
+    private void notifySuccess(JsonObject account) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (webView != null) {
+                String json = new Gson().toJson(account);
+                webView.evaluateJavascript(
+                        "window.onAuthSuccess && window.onAuthSuccess(" + json + ")",
+                        null);
+            }
+        });
+    }
+
+    private void notifyError(String error) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(
+                        "window.onAuthError && window.onAuthError("
+                                + new Gson().toJson(error) + ")",
+                        null);
+            }
+        });
+    }
+
+    // ==================== 数据模型 ====================
+
+    public static class MinecraftAccount {
+        public String name;
+        public String uuid;
+        public String accessToken;
+        public String msaRefreshToken;
+        public String clientId;
+        public boolean isMicrosoft;
+    }
+}

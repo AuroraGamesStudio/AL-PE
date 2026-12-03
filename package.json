@@ -1,0 +1,54 @@
+{
+  "name": "allay-launcher",
+  "version": "1.0.0",
+  "description": "Allay Launcher（悦灵启动器）- 一个我的世界启动器",
+  "main": "electron/main.js",
+  "author": "AuroraStudio",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
+    "electron:build": "vite build && electron-builder --publish never",
+    "electron:build:win": "vite build && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "skin3d": "^0.2.0",
+    "vue": "^3.5.43",
+    "winuionweb": "^0.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.6",
+    "concurrently": "^9.2.0",
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12",
+    "playwright": "^1.64.0",
+    "vite": "^8.0.8",
+    "wait-on": "^9.0.1"
+  },
+  "build": {
+    "appId": "com.aurorastudio.allaylauncher",
+    "productName": "Allay Launcher",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "dist_portable"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "Assets/**/*",
+      "Allay-Launcher/terracotta/**/*",
+      "Allay-Launcher/themes/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "Assets/logo.ico"
+    },
+    "portable": {
+      "useZip": true
+    },
+    "compression": "maximum"
+  }
+}

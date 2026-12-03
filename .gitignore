@@ -1,0 +1,84 @@
+# Dependencies
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# Build output
+dist/
+dist_electron/
+release/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# Temp
+tmp/
+temp/
+*.tmp
+
+# Cache
+.vite/
+.cache/
+
+# Android 构建产物
+android/.gradle/
+android/build/
+android/app/build/
+android/apk_extracted/
+android/verify_apk/
+android/local.properties
+android/*.apk
+android/*.zip
+android/hs_err_pid*.log
+android/replay_pid*.log
+android/logcat*.txt
+android/*_err.txt
+android/*_out.txt
+
+# 打包产物 / 运行时数据
+apkbuild/
+debug_apk/
+dist_build/
+dist_portable/
+Allay-Launcher/
+Terracotta/
+.minecraft/
+promo/
+pojav_source/.gradle/
+
+# 临时脚本与截图
+.tmp_*
+.shot-*
+.measure-*
+diagnose_ui*.js
+ui_*.png
+trans_*.png
+diag_*.png
+lab_*.png
+toolbox_*.png
+diagnostic_screenshot.png
+debug.apk
+debug.zip
+*.exe
+*.mp4
+*.txt.bak
+.trae-html-share-packages/
+.wrangler/

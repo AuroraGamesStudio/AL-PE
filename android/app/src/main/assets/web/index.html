@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="theme-dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Allay Launcher</title>
+  <link rel="icon" type="image/png" href="./assets/logo-CA7egGHg.png">
+  <style>html,body{background:0 0;height:100%;margin:0;padding:0}#app{height:100%}</style>
+  <script>
+    // Android WebView 会通过 addJavascriptInterface 注入 AndroidBridge，据此判断运行平台
+    window.__PLATFORM = (typeof window.AndroidBridge !== 'undefined') ? 'android' : 'desktop'
+    window.__ANDROID_BRIDGE_READY = false
+  </script>
+  <script type="module" crossorigin src="./assets/main-Doq8ksxf.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/_plugin-vue_export-helper-Dot5q-8X.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-BIQMGd8u.css">
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>

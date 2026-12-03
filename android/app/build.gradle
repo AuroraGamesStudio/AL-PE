@@ -1,0 +1,71 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.aurorastudio.allaylauncher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.aurorastudio.allaylauncher"
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName "1.0.1.2"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // 按 ABI 拆分 APK：x86_64（模拟器/真 x86 设备）与 arm64-v8a（真机）各一份。
+    // 不支持 universal 包，因为 MuMu 这类带 ARM 转译的模拟器会把含 arm64 的通用包
+    // 判定为 primaryCpuAbi=arm64-v8a，导致以转译模式运行、JRE(x86_64) 与 inline hook 全部崩溃。
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'x86_64', 'arm64-v8a'
+            universalApk false
+        }
+    }
+
+    lint {
+        // dalvik.annotation.optimization.CriticalNative 是 Android 平台内部类
+        abortOnError false
+    }
+
+    // libpojavexec.so 需要在运行时被 dlopen，必须解压到 nativeLibraryDir
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += ['META-INF/*.kotlin_module']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.webkit:webkit:1.10.0'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    // libbytehook.so 的 JNI_OnLoad 会 FindClass 该 Java 类，缺失会导致 JNI abort。
+    // 版本需与 jniLibs 中 libbytehook.so 一致（1.0.9）。
+    implementation 'com.bytedance:bytehook:1.0.9'
+    // JRE 组件解压（tar.xz）
+    implementation 'org.tukaani:xz:1.9'
+    implementation 'org.apache.commons:commons-compress:1.26.1'
+}
