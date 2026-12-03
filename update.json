@@ -1,36 +1,45 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T13:45:00Z",
+  "updatedAt": "2026-12-03T14:10:00Z",
   "latest": {
-    "version": "1.0.1.3",
-    "versionCode": 4,
+    "version": "1.0.1.4",
+    "versionCode": 5,
     "date": "2026-12-03",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.3",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.4",
     "notes": [
-      "修复 Android 上打开设置、下载-模组等含下拉框的界面卡死（AnimatedIcon 观察器自触发死循环）",
-      "应用名称 AL-PE，图标为悦灵（与桌面端一致）",
-      "退出 GUI 后滑动可正常转动视角；快捷栏触控区域与游戏内快捷栏对齐",
-      "游戏正常退出并保存世界；启动与世界加载优化"
+      "设置页新增「启动器更新」，更新源内置（镜像优先、GitHub 官方兜底）",
+      "Android 端支持检查更新、下载 APK 并唤起系统安装（SHA-1 校验）",
+      "工具箱移除「启动器更新」入口",
+      "修复 Android 上设置、下载-模组等含下拉框界面卡死"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.3/AL-PE-1.0.1.3-x86_64.apk",
-          "size": 179294324,
-          "sha1": "de13611de429e30d7a6cd5c55ea0aa2c630d164d"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.4/AL-PE-1.0.1.4-x86_64.apk",
+          "size": 179298216,
+          "sha1": "73f28e8a12cab3179fc4160de9296df5ccb3d95f"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.3/AL-PE-1.0.1.3-arm64-v8a.apk",
-          "size": 180185201,
-          "sha1": "30636a2f3ba3fdaa9eddcc408e3a15d318be2256"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.4/AL-PE-1.0.1.4-arm64-v8a.apk",
+          "size": 180189093,
+          "sha1": "90adf6f96de61fdbef6ad6349cc3d60391bcb1fc"
         }
       },
       "windows": null
     }
   },
   "history": [
+    {
+      "version": "1.0.1.4",
+      "versionCode": 5,
+      "date": "2026-12-03",
+      "notes": [
+        "启动器更新移入设置页，更新源内置",
+        "Android 端支持检查/下载/安装更新 APK"
+      ]
+    },
     {
       "version": "1.0.1.3",
       "versionCode": 4,
