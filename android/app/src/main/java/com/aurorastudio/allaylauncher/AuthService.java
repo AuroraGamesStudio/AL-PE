@@ -96,7 +96,8 @@ public class AuthService {
                 String verifyUri = device.has("verification_uri")
                         ? device.get("verification_uri").getAsString()
                         : "https://www.microsoft.com/link";
-                notifyProgress("请在浏览器打开 " + verifyUri + " 并输入代码：" + userCode);
+                copyToClipboard(userCode);
+                notifyProgress("代码已复制到剪贴板，请在浏览器打开 " + verifyUri + " 并输入：" + userCode);
                 Log.i(TAG, "设备码: " + userCode + " 地址: " + verifyUri);
 
                 // 通过 Intent 打开系统浏览器（设备码页面）
@@ -516,6 +517,19 @@ public class AuthService {
                         null);
             }
         });
+    }
+
+    /** 设备码写入系统剪贴板，方便直接粘贴 */
+    private void copyToClipboard(String text) {
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                    context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Microsoft 登录代码", text));
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "复制设备码失败", t);
+        }
     }
 
     /** 登录进度（设备码 / 链路阶段）推送到前端账户页 */

@@ -1,40 +1,48 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T10:00:00Z",
+  "updatedAt": "2026-12-04T11:00:00Z",
   "latest": {
-    "version": "1.0.1.7",
-    "versionCode": 8,
+    "version": "1.0.1.8",
+    "versionCode": 9,
     "date": "2026-12-04",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.7",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.8",
     "notes": [
-      "正版登录改为设备码流程：内置 Minecraft Launcher clientId，浏览器打开 microsoft.com/link 输入代码即可",
-      "修复账户页登录立即失败、无法完成回调的问题（PC 与 Android 同步修复）",
-      "新增 Windows 便携版 exe（设置页检查更新可直接下载、替换并重启）",
-      "应用内更新下载镜像优先、官方兜底；修复下拉框界面卡死"
+      "微软设备码自动复制到剪贴板，浏览器里直接粘贴即可",
+      "正版登录使用设备码流程：内置 Minecraft Launcher clientId，无需配置",
+      "修复账户页登录立即失败、无法完成回调的问题（PC 与 Android）",
+      "新增 Windows 便携版 exe；应用内更新镜像优先、官方兜底"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.7/AL-PE-1.0.1.7-x86_64.apk",
-          "size": 179450912,
-          "sha1": "6c229844b66dfc3844ac99e3de6362df5a4d2af1"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.8/AL-PE-1.0.1.8-x86_64.apk",
+          "size": 179299424,
+          "sha1": "cfc28d35876fef8cee1b3629bdd194cc3cdccbf6"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.7/AL-PE-1.0.1.7-arm64-v8a.apk",
-          "size": 180341789,
-          "sha1": "ed7c5070a803814bc0710f45584c188b121a5f62"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.8/AL-PE-1.0.1.8-arm64-v8a.apk",
+          "size": 180190301,
+          "sha1": "7b719ec45856ff452505a80a176c45389225dc5d"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.7/AL-PE-1.0.1.7-win-x64.exe",
-        "size": 161706453,
-        "sha1": "d7882203d17f9094016111bf5d6222c650f94499"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.8/AL-PE-1.0.1.8-win-x64.exe",
+        "size": 161706452,
+        "sha1": "197afb565d81f93dc2168c1c3e6bc39ae1df13fd"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.8",
+      "versionCode": 9,
+      "date": "2026-12-04",
+      "notes": [
+        "设备码自动复制到剪贴板"
+      ]
+    },
     {
       "version": "1.0.1.7",
       "versionCode": 8,
@@ -60,15 +68,6 @@
       "notes": [
         "更新包下载支持镜像优先、官方兜底",
         "修复直连 GitHub 下载更新被重置的问题"
-      ]
-    },
-    {
-      "version": "1.0.1.4",
-      "versionCode": 5,
-      "date": "2026-12-03",
-      "notes": [
-        "启动器更新移入设置页，更新源内置",
-        "Android 端支持检查/下载/安装更新 APK"
       ]
     }
   ]

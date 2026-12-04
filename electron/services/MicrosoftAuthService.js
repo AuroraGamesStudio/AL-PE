@@ -2,6 +2,7 @@ import { createServer } from 'http'
 import { URL } from 'url'
 import net from 'net'
 import crypto from 'crypto'
+import { clipboard } from 'electron'
 import LauncherSettings from './LauncherSettings.js'
 
 /**
@@ -45,8 +46,13 @@ export class MicrosoftAuthService {
   async loginWithDeviceCode(progressCallback = null, ct = null) {
     progressCallback?.('正在请求登录代码...')
     const device = await this.requestDeviceCode()
+    try {
+      clipboard.writeText(device.user_code)
+    } catch {
+      /* 剪贴板不可用时忽略 */
+    }
     progressCallback?.(
-      `请在浏览器打开 ${device.verification_uri} 并输入代码：${device.user_code}`
+      `代码已复制到剪贴板，请在浏览器打开 ${device.verification_uri} 并输入：${device.user_code}`
     )
     await this.openBrowser(device.verification_uri || 'https://www.microsoft.com/link')
     const msToken = await this.pollDeviceToken(device, ct)
