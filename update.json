@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T01:10:00Z",
+  "updatedAt": "2026-12-04T00:40:00Z",
   "latest": {
-    "version": "1.0.1.5",
-    "versionCode": 6,
+    "version": "1.0.1.6",
+    "versionCode": 7,
     "date": "2026-12-04",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.5",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.6",
     "notes": [
-      "更新包下载改为镜像优先、官方兜底（修复直连 GitHub 被重置导致下载失败）",
+      "修复应用内更新无法唤起系统安装程序（新增安装 APK 权限）",
+      "更新包下载改为镜像优先、官方兜底（修复直连 GitHub 被重置）",
       "设置页新增「启动器更新」，更新源内置",
       "Android 端支持检查更新、下载 APK 并唤起系统安装（SHA-1 校验）",
       "修复 Android 上设置、下载-模组等含下拉框界面卡死"
@@ -17,20 +18,28 @@
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.5/AL-PE-1.0.1.5-x86_64.apk",
-          "size": 179298172,
-          "sha1": "a7b1be55a5a4ce8bcfd7d7b394ae700225d81a7a"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.6/AL-PE-1.0.1.6-x86_64.apk",
+          "size": 179298200,
+          "sha1": "f384f0351a0d50d0c60f1f5e30d3a14b15762fe3"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.5/AL-PE-1.0.1.5-arm64-v8a.apk",
-          "size": 180189045,
-          "sha1": "5158bbce3702284b3fea81dae32706a41e1e17ca"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.6/AL-PE-1.0.1.6-arm64-v8a.apk",
+          "size": 180189073,
+          "sha1": "87ab009a042b9552c7555e926e9498f4d44cff2b"
         }
       },
       "windows": null
     }
   },
   "history": [
+    {
+      "version": "1.0.1.6",
+      "versionCode": 7,
+      "date": "2026-12-04",
+      "notes": [
+        "修复应用内更新无法唤起系统安装程序（REQUEST_INSTALL_PACKAGES）"
+      ]
+    },
     {
       "version": "1.0.1.5",
       "versionCode": 6,
@@ -56,17 +65,6 @@
       "notes": [
         "修复 Android 上含下拉框界面（设置、下载-模组等）卡死",
         "应用更名 AL-PE，悦灵图标"
-      ]
-    },
-    {
-      "version": "1.0.1.2",
-      "versionCode": 3,
-      "date": "2026-12-03",
-      "notes": [
-        "应用更名 AL-PE，图标替换为悦灵",
-        "修复退出 GUI 后滑动无法转动视角",
-        "底部快捷栏触控区域与游戏内快捷栏对齐",
-        "正常退出并保存世界；启动与世界加载优化"
       ]
     }
   ]
