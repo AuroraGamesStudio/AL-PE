@@ -819,43 +819,47 @@ function toggleAddForm(kind) {
     addServer.value = settings.yggdrasilApiRoot || 'https://littleskin.cn/api/yggdrasil'
   }
 }
+// Android 设备码登录由原生后台完成，成功/失败通过 launch:progress 事件回传
+let msLoginPending = false
 async function addMicrosoftAccount() {
   accBusy.value = true
   accStatus.value = tt('accmulti.busy')
   try {
     const res = await window.electronAPI.microsoftLogin(settings.microsoftClientId || '')
-    let acc = res?.account
+    const acc = res?.account
     if (!acc && isAndroid) {
-      // Android：设备码登录在原生后台完成，轮询本地账号直到成功或超时
-      const deadline = Date.now() + 5 * 60 * 1000
-      while (Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 2000))
-        const current = await window.electronAPI.getAccounts?.()
-        if (current && current.name) {
-          acc = current
-          break
-        }
-        if (/失败|过期|取消/.test(accStatus.value)) break
-      }
+      // 原生已开始设备码流程，立即恢复按钮，用户可随时重试（重试会取消上一次）
+      msLoginPending = true
+      accStatus.value = '正在等待浏览器授权…'
+      return
     }
     if (!acc) {
       accStatus.value = tt('accmulti.loginFailed')
       return
     }
-    await addAccountRecord({
-      id: uid(),
-      source: 'microsoft',
-      name: acc.name,
-      uuid: acc.uuid,
-      token: acc.accessToken,
-      skinUrl: acc.avatarUrl || '',
-      model: 'classic'
-    })
+    await saveMicrosoftAccount(acc)
   } catch (e) {
     accStatus.value = tt('accmulti.loginFailed') + '：' + (e?.message || e)
   } finally {
     accBusy.value = false
   }
+}
+async function saveMicrosoftAccount(acc) {
+  await addAccountRecord({
+    id: uid(),
+    source: 'microsoft',
+    name: acc.name,
+    uuid: acc.uuid,
+    token: acc.accessToken,
+    skinUrl: acc.avatarUrl || '',
+    model: 'classic'
+  })
+}
+async function onNativeLoginSuccess() {
+  if (!isAndroid) return
+  msLoginPending = false
+  const current = await window.electronAPI.getAccounts?.()
+  if (current && current.name) await saveMicrosoftAccount(current)
 }
 async function submitAdd() {
   if (addForm.value !== 'littleskin' && addForm.value !== 'custom') return
@@ -909,7 +913,10 @@ onMounted(() => {
   // 微软设备码登录的进度（含用户代码）实时显示在账户状态里
   try {
     offLoginProgress = window.electronAPI?.onLaunchProgress?.((p) => {
-      if (p && p.stage === 'login' && p.message) accStatus.value = p.message
+      if (!p || p.stage !== 'login' || !p.message) return
+      accStatus.value = p.message
+      if (/^登录成功/.test(p.message)) onNativeLoginSuccess()
+      else if (/^登录失败/.test(p.message)) msLoginPending = false
     })
   } catch {
     /* 忽略 */

@@ -22,6 +22,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Microsoft 正版账号认证服务。
@@ -73,7 +74,10 @@ public class AuthService {
     private final Context context;
     private final AccountManager accountManager;
     private final WebView webView;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+    /** 当前登录任务：再次点击登录时取消上一次（避免旧任务占用轮询线程导致一直“生成登录代码”） */
+    private volatile Future<?> loginFuture;
+    private volatile long loginAttempt = 0;
 
     public AuthService(Context context, AccountManager accountManager, WebView webView) {
         this.context = context;
@@ -87,9 +91,13 @@ public class AuthService {
      * 开始 Microsoft OAuth 登录流程（在后台线程执行）。
      * 通过 WebIntent 打开系统浏览器，用户完成登录后回调到 AuthCallbackActivity。
      */
-    public void startLogin() {
-        executor.execute(() -> {
+    public synchronized void startLogin() {
+        final long attempt = ++loginAttempt;
+        Future<?> previous = loginFuture;
+        if (previous != null) previous.cancel(true);
+        loginFuture = executor.submit(() -> {
             try {
+                if (attempt != loginAttempt) return;
                 notifyProgress("正在请求登录代码...");
                 JsonObject device = requestDeviceCode();
                 String userCode = device.get("user_code").getAsString();
@@ -110,8 +118,15 @@ public class AuthService {
                 });
 
                 JsonObject msToken = pollDeviceToken(device);
+                if (attempt != loginAttempt) return;
                 finishLogin(msToken);
             } catch (Exception e) {
+                // 被新的登录请求取消 / 已被取代时不再回写错误，避免覆盖新任务状态
+                if (attempt != loginAttempt || e instanceof InterruptedException
+                        || Thread.currentThread().isInterrupted()) {
+                    Log.i(TAG, "登录任务已取消");
+                    return;
+                }
                 Log.e(TAG, "设备码登录失败", e);
                 notifyError(e.getMessage());
             }
@@ -324,7 +339,9 @@ public class AuthService {
         String body = "client_id=" + Uri.encode(CLIENT_ID)
                 + "&scope=" + Uri.encode(DEVICE_SCOPE)
                 + "&response_type=device_code";
-        JsonObject data = new Gson().fromJson(postForm(DEVICE_CODE, body), JsonObject.class);
+        String resp = postForm(DEVICE_CODE, body);
+        Log.i(TAG, "设备码响应: " + (resp != null ? resp.substring(0, Math.min(200, resp.length())) : "null"));
+        JsonObject data = new Gson().fromJson(resp, JsonObject.class);
         if (data == null || !data.has("device_code")) {
             throw new Exception(data != null && data.has("error_description")
                     ? data.get("error_description").getAsString() : "无法获取登录代码");
@@ -339,7 +356,12 @@ public class AuthService {
         long deadline = System.currentTimeMillis() + Math.min(expiresIn, 900) * 1000;
         String deviceCode = device.get("device_code").getAsString();
         while (System.currentTimeMillis() < deadline) {
-            Thread.sleep(Math.max(3, interval) * 1000L);
+            try {
+                Thread.sleep(Math.max(3, interval) * 1000L);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw ie;
+            }
             String body = "grant_type=" + Uri.encode("urn:ietf:params:oauth:grant-type:device_code")
                     + "&client_id=" + Uri.encode(CLIENT_ID)
                     + "&device_code=" + Uri.encode(deviceCode);
