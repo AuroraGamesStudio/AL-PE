@@ -39,7 +39,8 @@ public class UpdateService {
     /** 镜像前缀：先镜像，最后官方（与桌面端保持一致） */
     private static final String[] MIRRORS = {
             "https://gh-proxy.org/",
-            "https://gh-proxy.com/"
+            "https://gh-proxy.com/",
+            "https://ghproxy.net/"
     };
 
     private final Context context;
@@ -97,7 +98,7 @@ public class UpdateService {
         }
     }
 
-    /** 下载更新包到缓存目录，返回本地文件路径 */
+    /** 下载更新包到缓存目录：镜像优先、官方兜底，返回本地文件路径 */
     public JsonObject download(JsonObject payload) {
         JsonObject result = new JsonObject();
         String url = payload.has("url") ? payload.get("url").getAsString() : "";
@@ -110,6 +111,36 @@ public class UpdateService {
         String safeVersion = version.replaceAll("[^\\w.\\-]", "_");
         File dest = new File(dir, "AL-PE-" + safeVersion + ".apk");
 
+        String lastError = null;
+        for (String candidate : downloadCandidates(url)) {
+            try {
+                downloadFrom(candidate, dest, sha1);
+                result.addProperty("success", true);
+                result.addProperty("file", dest.getAbsolutePath());
+                return result;
+            } catch (Exception e) {
+                Log.w(TAG, "下载失败: " + candidate, e);
+                lastError = e.getMessage() == null ? "下载失败" : e.getMessage();
+                //noinspection ResultOfMethodCallIgnored
+                dest.delete();
+            }
+        }
+        return error(result, lastError == null ? "下载失败" : lastError);
+    }
+
+    /** GitHub 地址先走镜像，最后官方兜底 */
+    private java.util.List<String> downloadCandidates(String url) {
+        java.util.List<String> candidates = new java.util.ArrayList<>();
+        boolean github = url.startsWith("https://github.com/")
+                || url.startsWith("https://raw.githubusercontent.com/");
+        if (github) {
+            for (String prefix : MIRRORS) candidates.add(prefix + url);
+        }
+        candidates.add(url);
+        return candidates;
+    }
+
+    private void downloadFrom(String url, File dest, String sha1) throws Exception {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(url).openConnection();
@@ -118,7 +149,7 @@ public class UpdateService {
             conn.setInstanceFollowRedirects(true);
             conn.setRequestProperty("User-Agent", "AllayLauncher/1.0");
             int code = conn.getResponseCode();
-            if (code != HttpURLConnection.HTTP_OK) return error(result, "下载失败 HTTP " + code);
+            if (code != HttpURLConnection.HTTP_OK) throw new Exception("下载失败 HTTP " + code);
 
             long total = conn.getContentLengthLong();
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
@@ -145,20 +176,9 @@ public class UpdateService {
                     }
                 }
             }
-            if (!sha1.isEmpty()) {
-                String actual = toHex(digest.digest());
-                if (!actual.equalsIgnoreCase(sha1)) {
-                    //noinspection ResultOfMethodCallIgnored
-                    dest.delete();
-                    return error(result, "更新包校验失败，请重试");
-                }
+            if (!sha1.isEmpty() && !toHex(digest.digest()).equalsIgnoreCase(sha1)) {
+                throw new Exception("更新包校验失败，请重试");
             }
-            result.addProperty("success", true);
-            result.addProperty("file", dest.getAbsolutePath());
-            return result;
-        } catch (Exception e) {
-            Log.w(TAG, "下载更新失败", e);
-            return error(result, e.getMessage() == null ? "下载失败" : e.getMessage());
         } finally {
             if (conn != null) conn.disconnect();
         }

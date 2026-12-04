@@ -14,6 +14,9 @@ export class MirrorService {
     ['https://libraries.minecraft.net', 'https://bmclapi2.bangbang93.com/maven'],
     ['https://maven.minecraftforge.net', 'https://bmclapi2.bangbang93.com/maven'],
     ['https://files.minecraftforge.net/maven', 'https://bmclapi2.bangbang93.com/maven'],
+    // GitHub 下载走 gh-proxy 镜像；下载失败会自动回退官方（rewriteCandidates）
+    ['https://github.com', 'https://gh-proxy.org/https://github.com'],
+    ['https://raw.githubusercontent.com', 'https://gh-proxy.org/https://raw.githubusercontent.com'],
     ['https://cdn.jsdelivr.net/gh/Furry-Xiyi/WinUIonWeb', ''], // 本地使用
   ]
 

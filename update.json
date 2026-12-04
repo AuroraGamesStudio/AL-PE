@@ -1,36 +1,45 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-03T14:10:00Z",
+  "updatedAt": "2026-12-04T01:10:00Z",
   "latest": {
-    "version": "1.0.1.4",
-    "versionCode": 5,
-    "date": "2026-12-03",
+    "version": "1.0.1.5",
+    "versionCode": 6,
+    "date": "2026-12-04",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.4",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.5",
     "notes": [
-      "设置页新增「启动器更新」，更新源内置（镜像优先、GitHub 官方兜底）",
+      "更新包下载改为镜像优先、官方兜底（修复直连 GitHub 被重置导致下载失败）",
+      "设置页新增「启动器更新」，更新源内置",
       "Android 端支持检查更新、下载 APK 并唤起系统安装（SHA-1 校验）",
-      "工具箱移除「启动器更新」入口",
       "修复 Android 上设置、下载-模组等含下拉框界面卡死"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.4/AL-PE-1.0.1.4-x86_64.apk",
-          "size": 179298216,
-          "sha1": "73f28e8a12cab3179fc4160de9296df5ccb3d95f"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.5/AL-PE-1.0.1.5-x86_64.apk",
+          "size": 179298172,
+          "sha1": "a7b1be55a5a4ce8bcfd7d7b394ae700225d81a7a"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.4/AL-PE-1.0.1.4-arm64-v8a.apk",
-          "size": 180189093,
-          "sha1": "90adf6f96de61fdbef6ad6349cc3d60391bcb1fc"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.5/AL-PE-1.0.1.5-arm64-v8a.apk",
+          "size": 180189045,
+          "sha1": "5158bbce3702284b3fea81dae32706a41e1e17ca"
         }
       },
       "windows": null
     }
   },
   "history": [
+    {
+      "version": "1.0.1.5",
+      "versionCode": 6,
+      "date": "2026-12-04",
+      "notes": [
+        "更新包下载支持镜像优先、官方兜底",
+        "修复直连 GitHub 下载更新被重置的问题"
+      ]
+    },
     {
       "version": "1.0.1.4",
       "versionCode": 5,
