@@ -184,6 +184,28 @@ public class DownloadService {
             HttpURLConnection conn = openConnection(task.resolvedUrl, supportsResume ? resumeFrom : -1);
             try {
                 int code = conn.getResponseCode();
+                if (code == 416 && resumeFrom > 0) {
+                    // 断点已覆盖整个文件：上次其实已下载完（可能只差收尾）
+                    if (task.total > 0 && resumeFrom >= task.total) {
+                        task.downloaded = task.total;
+                        task.status = "completed";
+                        return;
+                    }
+                    // 残缺的断点无法续传，从头开始
+                    destFile.delete();
+                    conn.disconnect();
+                    resumeFrom = 0;
+                    supportsResume = false;
+                    conn = openConnection(task.resolvedUrl, -1);
+                    code = conn.getResponseCode();
+                } else if (code == 200 && resumeFrom > 0) {
+                    // 服务器不支持 Range：丢弃断点，从头覆盖下载
+                    conn.disconnect();
+                    resumeFrom = 0;
+                    supportsResume = false;
+                    conn = openConnection(task.resolvedUrl, -1);
+                    code = conn.getResponseCode();
+                }
                 boolean ok = (code == 200 && resumeFrom == 0) || (code == 206 && resumeFrom > 0);
                 if (!ok) throw new Exception("HTTP " + code);
 
@@ -233,8 +255,14 @@ public class DownloadService {
                     }
                 }
                 if (!task.cancelled) {
-                    task.status = "completed";
-                    task.downloaded = task.total;
+                    if (task.total > 0 && destFile.length() < task.total) {
+                        // 连接提前断开：保留已下载部分，下次重试自动续传
+                        task.status = "failed";
+                        task.error = "下载不完整，已保留进度，可重试续传";
+                    } else {
+                        task.status = "completed";
+                        task.downloaded = task.total;
+                    }
                 }
             } finally {
                 conn.disconnect();

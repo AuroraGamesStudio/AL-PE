@@ -463,6 +463,15 @@ public class JsBridge {
         if (method.equals("isGameRunning") || method.equals("launch:is-running")) {
             return launchService.isRunning();
         }
+        if (method.equals("getGameState") || method.equals("launch:state-info")) {
+            return launchService.getState();
+        }
+        if (method.equals("getLastGameExit") || method.equals("launch:last-exit")) {
+            return launchService.getLastExit();
+        }
+        if (method.equals("clearLastGameExit") || method.equals("launch:clear-exit")) {
+            return launchService.clearLastExit();
+        }
         if (method.equals("resumeGame") || method.equals("launch:resume")) {
             return launchService.resume();
         }

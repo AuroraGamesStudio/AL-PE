@@ -211,6 +211,7 @@ export class DownloadService {
         const computed = await this.computeSha1(dest)
         if (computed.toLowerCase() !== sha1.toLowerCase()) {
           await fs.unlink(dest).catch(() => {})
+          await this._cleanupParts(dest)
           throw new Error(`SHA1 mismatch for ${dest}`)
         }
       }
@@ -245,8 +246,25 @@ export class DownloadService {
       const computed = await this.computeSha1(dest)
       if (computed.toLowerCase() !== sha1.toLowerCase()) {
         await fs.unlink(dest).catch(() => {})
+        await this._cleanupParts(dest)
         throw new Error(`SHA1 mismatch for ${dest}`)
       }
+    }
+  }
+
+  /** 删除某个目标文件对应的所有断点临时文件 */
+  async _cleanupParts(dest) {
+    const dir = path.dirname(dest)
+    const base = path.basename(dest)
+    try {
+      const entries = await fs.readdir(dir)
+      await Promise.all(
+        entries
+          .filter((name) => name.startsWith(base + '.part'))
+          .map((name) => fs.unlink(path.join(dir, name)).catch(() => {}))
+      )
+    } catch {
+      /* 目录不可读时忽略 */
     }
   }
 
@@ -284,23 +302,52 @@ export class DownloadService {
     return { range, total, status: res.status }
   }
 
-  /* ================= 单连接下载 ================= */
+  /* ================= 单连接下载（断点续传） ================= */
 
   async _downloadSingle(url, dest, knownTotal, progress, ct) {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'AllayLauncher/1.0' },
-      signal: ct?.signal
-    })
-    if (!res.ok) {
+    const part = dest + '.part'
+    // 已存在的 .part 即断点，从该偏移继续
+    let offset = 0
+    try {
+      offset = (await fs.stat(part)).size
+    } catch {
+      offset = 0
+    }
+
+    const headers = { 'User-Agent': 'AllayLauncher/1.0' }
+    if (offset > 0) headers.Range = `bytes=${offset}-`
+    const res = await fetch(url, { headers, signal: ct?.signal })
+
+    // 断点已覆盖整个文件（服务器返回 416）
+    if (res.status === 416 && offset > 0) {
+      if (knownTotal > 0 && offset < knownTotal) {
+        await fs.unlink(part).catch(() => {})
+        throw new Error(`Partial file invalid: ${url}`)
+      }
+      await fs.rename(part, dest)
+      if (progress) progress({ done: offset, total: knownTotal || offset })
+      return
+    }
+
+    if (!res.ok && res.status !== 206) {
       if (res.status === 404 || res.status === 403) {
         throw new Error(`File not found (HTTP ${res.status}): ${url}`)
       }
       throw new Error(`HTTP ${res.status}: ${url}`)
     }
 
-    const total = knownTotal || parseInt(res.headers.get('content-length') || '0', 10) || 0
-    const fh = await fs.open(dest, 'w')
-    let downloaded = 0
+    // 服务器不支持 Range：丢弃断点，从头覆盖
+    let start = offset
+    if (offset > 0 && res.status !== 206) start = 0
+
+    const total = knownTotal || (
+      res.status === 206
+        ? start + (parseInt(res.headers.get('content-length') || '0', 10) || 0)
+        : parseInt(res.headers.get('content-length') || '0', 10) || 0
+    )
+
+    const fh = await fs.open(part, start > 0 ? 'r+' : 'w')
+    let downloaded = start
     try {
       const reader = res.body.getReader()
       while (true) {
@@ -308,7 +355,7 @@ export class DownloadService {
         if (done) break
         if (ct?.aborted) throw new Error('Download cancelled')
         if (ct?.gate) await ct.gate()
-        await fh.write(value)
+        await fh.write(value, 0, value.length, downloaded)
         downloaded += value.length
         if (progress) progress({ done: downloaded, total })
         if (ct?.throttle) await ct.throttle(value.length)
@@ -316,9 +363,18 @@ export class DownloadService {
     } finally {
       await fh.close()
     }
+
+    if (total > 0) {
+      const st = await fs.stat(part)
+      if (st.size !== total) {
+        // 保留 .part 供下一次重试续传
+        throw new Error(`Incomplete download: ${st.size}/${total}`)
+      }
+    }
+    await fs.rename(part, dest)
   }
 
-  /* ================= 多线程分片下载 ================= */
+  /* ================= 多线程分片下载（分片断点续传） ================= */
 
   async _downloadParallel(url, dest, total, progress, ct) {
     const count = this.threads
@@ -331,70 +387,119 @@ export class DownloadService {
       ranges.push({ start, end })
     }
 
-    const fh = await fs.open(dest, 'w')
+    const partFiles = ranges.map((_, i) => `${dest}.part.${i}`)
     const doneArr = new Array(ranges.length).fill(0)
+    // 读取上次中断时各分片已有的字节数
+    for (let i = 0; i < ranges.length; i++) {
+      const need = ranges[i].end - ranges[i].start + 1
+      try {
+        doneArr[i] = Math.min((await fs.stat(partFiles[i])).size, need)
+      } catch {
+        doneArr[i] = 0
+      }
+    }
     const report = () => {
       if (!progress) return
       let sum = 0
       for (const n of doneArr) sum += n
       progress({ done: sum, total })
     }
+    report()
 
-    try {
-      await Promise.all(
-        ranges.map((r, idx) => this._downloadRangeWithRetry(url, fh, r, (n) => {
+    await Promise.all(
+      ranges.map((r, idx) =>
+        this._downloadRangeFileWithRetry(url, partFiles[idx], r, (n) => {
           doneArr[idx] = n
           report()
-        }, ct))
+        }, ct)
       )
+    )
+
+    // 合并分片到 .part，再原子改名为目标文件
+    const merged = dest + '.part'
+    const out = await fs.open(merged, 'w')
+    let written = 0
+    try {
+      for (const file of partFiles) {
+        const fh = await fs.open(file, 'r')
+        try {
+          const size = (await fh.stat()).size
+          const buf = Buffer.allocUnsafe(1 << 20)
+          let pos = 0
+          while (pos < size) {
+            const { bytesRead } = await fh.read(buf, 0, Math.min(buf.length, size - pos), pos)
+            if (!bytesRead) break
+            await out.write(buf, 0, bytesRead, written)
+            written += bytesRead
+            pos += bytesRead
+          }
+        } finally {
+          await fh.close()
+        }
+      }
     } finally {
-      await fh.close()
+      await out.close()
     }
+
+    if (written !== total) {
+      throw new Error(`Incomplete download: ${written}/${total}`)
+    }
+    await fs.rename(merged, dest)
+    await Promise.all(partFiles.map((f) => fs.unlink(f).catch(() => {})))
   }
 
-  async _downloadRangeWithRetry(url, fh, range, onBytes, ct) {
+  /** 下载单个分片到独立临时文件，支持从已有进度续传 */
+  async _downloadRangeFileWithRetry(url, file, range, onBytes, ct) {
+    const need = range.end - range.start + 1
     let lastError = null
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        await this._downloadRange(url, fh, range, onBytes, ct)
+        let have = 0
+        try {
+          have = Math.min((await fs.stat(file)).size, need)
+        } catch {
+          have = 0
+        }
+        if (have >= need) {
+          onBytes(need)
+          return
+        }
+
+        const from = range.start + have
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'AllayLauncher/1.0', Range: `bytes=${from}-${range.end}` },
+          signal: ct?.signal
+        })
+        if (res.status !== 206) throw new Error(`HTTP ${res.status}: ${url}`)
+
+        const fh = await fs.open(file, have > 0 ? 'r+' : 'w')
+        let written = have
+        try {
+          const reader = res.body.getReader()
+          while (true) {
+            const { done, value } = await reader.read()
+            if (done) break
+            if (ct?.aborted) throw new Error('Download cancelled')
+            if (ct?.gate) await ct.gate()
+            await fh.write(value, 0, value.length, written)
+            written += value.length
+            onBytes(written)
+            if (ct?.throttle) await ct.throttle(value.length)
+          }
+        } finally {
+          await fh.close()
+        }
+
+        if (written !== need) {
+          throw new Error(`Range incomplete: expected ${need} got ${written}`)
+        }
         return
       } catch (err) {
         lastError = err
         if (ct?.aborted) throw new Error('Download cancelled')
-        onBytes(0)
       }
     }
     throw lastError
-  }
-
-  async _downloadRange(url, fh, { start, end }, onBytes, ct) {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'AllayLauncher/1.0', Range: `bytes=${start}-${end}` },
-      signal: ct?.signal
-    })
-    if (res.status !== 206 && res.status !== 200) {
-      throw new Error(`HTTP ${res.status}: ${url}`)
-    }
-
-    const expect = end - start + 1
-    const reader = res.body.getReader()
-    let pos = start
-    let got = 0
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      if (ct?.aborted) throw new Error('Download cancelled')
-      if (ct?.gate) await ct.gate()
-      await fh.write(value, 0, value.length, pos)
-      pos += value.length
-      got += value.length
-      onBytes(got)
-      if (ct?.throttle) await ct.throttle(value.length)
-    }
-
-    if (got !== expect) {
-      throw new Error(`Range incomplete: expected ${expect} got ${got}`)
-    }
   }
 
   /* ================= 校验 ================= */

@@ -472,6 +472,10 @@ public class GameActivity extends AppCompatActivity {
 
     /** JVM 正常返回（未调用 System.exit 的情况）：直接关闭游戏界面 */
     public void onGameExit(int exitCode) {
+        // 非用户主动退出且退出码非 0：记录异常退出，启动器下次回到前台时提示
+        if (exitCode != 0 && !exitRequested) {
+            LaunchService.recordAbnormalExit(this, versionId, exitCode);
+        }
         exitGameProcess();
     }
 

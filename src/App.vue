@@ -525,6 +525,7 @@ watch(
 watch(dockOpen, () => syncDockVisibility())
 
 onBeforeUnmount(() => {
+  if (gamePollTimer) clearInterval(gamePollTimer)
   if (typeof unsubscribe === 'function') unsubscribe()
   if (typeof unsubscribeMax === 'function') unsubscribeMax()
   if (typeof unsubscribeGame === 'function') unsubscribeGame()
@@ -643,6 +644,24 @@ async function resumeGame() {
       // 游戏画面/进程已不在，隐藏悬浮按钮
       gameRunning.value = false
     }
+  } catch { /* 忽略 */ }
+}
+
+/* 游戏进程轮询：进程自行结束时收不到事件，5 秒内自动收起运行按钮 */
+let gamePollTimer = null
+watch(gameRunning, (running) => {
+  if (running && isAndroid) {
+    if (!gamePollTimer) gamePollTimer = setInterval(refreshGameRunning, 5000)
+  } else if (gamePollTimer) {
+    clearInterval(gamePollTimer)
+    gamePollTimer = null
+  }
+})
+async function refreshGameRunning() {
+  try {
+    const flag = await window.electronAPI?.isGameRunning?.()
+    const running = typeof flag === 'boolean' ? flag : !!flag?.running
+    if (running !== gameRunning.value) gameRunning.value = running
   } catch { /* 忽略 */ }
 }
 

@@ -25,6 +25,12 @@ public class LaunchService {
     private static final String GAME_PROCESS_SUFFIX = ":game";
     /** 刚发出启动请求、:game 进程尚未出现在进程列表时的宽限期 */
     private static final long LAUNCH_GRACE_MS = 8000L;
+    /** 最近一次启动信息（启动器重启后仍可显示版本与运行时长） */
+    private static final String PREFS = "allay_game_state";
+    private static final String KEY_VERSION = "last_version_id";
+    private static final String KEY_STARTED = "last_started_at";
+    /** 异常退出记录：跨进程文件（:game 进程写、启动器进程读） */
+    private static final String EXIT_RECORD = "game_last_exit.json";
 
     private final Context context;
     private final WebView webView;
@@ -83,6 +89,7 @@ public class LaunchService {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
             lastLaunchAt = android.os.SystemClock.uptimeMillis();
+            rememberLaunch(versionId);
 
             result.addProperty("success", true);
             result.addProperty("message", "正在启动 Minecraft " + versionId);
@@ -117,8 +124,71 @@ public class LaunchService {
                 && android.os.SystemClock.uptimeMillis() - lastLaunchAt < LAUNCH_GRACE_MS;
     }
 
-    /**
-     * 返回正在运行的游戏：把已有的 GameActivity 重新带回前台，不重新启动游戏。
+    /** 游戏运行状态：是否运行、版本、启动时间与 pid（供启动页运行卡片使用） */
+    public JsonObject getState() {
+        JsonObject o = new JsonObject();
+        int pid = findGameProcessPid();
+        o.addProperty("running", pid > 0 || isRunning());
+        o.addProperty("pid", pid);
+        android.content.SharedPreferences sp =
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        o.addProperty("versionId", sp.getString(KEY_VERSION, ""));
+        o.addProperty("startedAt", sp.getLong(KEY_STARTED, 0L));
+        return o;
+    }
+
+    /** 记录本次启动的版本与时间，同时清除上一次的异常退出记录 */
+    private void rememberLaunch(String versionId) {
+        try {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_VERSION, versionId)
+                    .putLong(KEY_STARTED, System.currentTimeMillis())
+                    .apply();
+            exitRecordFile(context).delete();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 由 :game 进程在异常退出时调用（写入缓存目录，启动器进程可直接读取） */
+    public static void recordAbnormalExit(Context ctx, String versionId, int exitCode) {
+        try {
+            JsonObject o = new JsonObject();
+            o.addProperty("exitCode", exitCode);
+            o.addProperty("at", System.currentTimeMillis());
+            o.addProperty("versionId", versionId == null ? "" : versionId);
+            File f = exitRecordFile(ctx);
+            try (java.io.FileWriter w = new java.io.FileWriter(f)) {
+                w.write(o.toString());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static File exitRecordFile(Context ctx) {
+        return new File(ctx.getCacheDir(), EXIT_RECORD);
+    }
+
+    /** 上一次游戏异常退出记录；没有则返回空对象 */
+    public JsonObject getLastExit() {
+        try {
+            File f = exitRecordFile(context);
+            if (!f.exists()) return new JsonObject();
+            JsonObject o = JsonParser.parseString(readAll(f)).getAsJsonObject();
+            return o != null ? o : new JsonObject();
+        } catch (Throwable t) {
+            return new JsonObject();
+        }
+    }
+
+    public boolean clearLastExit() {
+        try {
+            exitRecordFile(context).delete();
+        } catch (Throwable ignored) {
+        }
+        return true;
+    }
+
+    /** 返回正在运行的游戏：把已有的 GameActivity 重新带回前台，不重新启动游戏。
      * 只有当 :game 进程仍在、且游戏画面（Activity）尚未销毁时才允许，避免重复创建 JVM。
      */
     public JsonObject resume() {

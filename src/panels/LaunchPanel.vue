@@ -46,6 +46,41 @@
         </div>
       </div>
 
+      <!-- 游戏运行中：版本 / 运行时长 / 返回 / 结束 -->
+      <div v-if="gameRunning" class="game-live-card">
+        <span class="live-dot"></span>
+        <div class="live-info">
+          <div class="live-title">{{ t('launch.runningTitle') }}</div>
+          <div class="muted live-sub">
+            {{ gameInfo.versionId || t('launch.runningUnknown') }} · {{ t('launch.runningFor', { time: elapsedText }) }}
+          </div>
+        </div>
+        <div class="live-actions">
+          <Button Padding="10,4" FontSize="12" Style="AccentButtonStyle" :Content="t('launch.resume')" @Click="resumeGame" />
+          <Button
+            Padding="10,4"
+            FontSize="12"
+            :IsEnabled="!stopping"
+            :Content="stopping ? t('dock.stopGame.stopping') : t('dock.stopGame')"
+            @Click="stopGame"
+          />
+        </div>
+      </div>
+
+      <!-- 上次游戏异常退出：一键重启 / 忽略 -->
+      <div v-if="lastExit" class="game-crash-card">
+        <div class="live-info">
+          <div class="crash-title">{{ t('launch.crashTitle') }}</div>
+          <div class="muted live-sub">
+            {{ t('launch.crashDesc', { version: lastExit.versionId || selected?.id || '-', code: lastExit.exitCode }) }}
+          </div>
+        </div>
+        <div class="live-actions">
+          <Button Padding="10,4" FontSize="12" Style="AccentButtonStyle" :Content="t('launch.crashRestart')" @Click="restartAfterCrash" />
+          <Button Padding="10,4" FontSize="12" :Content="t('launch.crashDismiss')" @Click="dismissCrash" />
+        </div>
+      </div>
+
       <Button
         class="launch-btn"
         Style="AccentButtonStyle"
@@ -159,7 +194,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onActivated, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onActivated, onBeforeUnmount, nextTick, watch } from 'vue'
 import { store, accountLabel, persistSettings } from '../store/index.js'
 import { t } from '../i18n.js'
 import { IMG, ALLAY } from '../assets.js'
@@ -189,6 +224,13 @@ const launching = ref(false)
 // Android：游戏进程仍在后台运行，点击主按钮可返回游戏画面
 const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
 const gameRunning = ref(false)
+// 运行卡片：版本、启动时间、运行时长
+const gameInfo = ref({ versionId: '', startedAt: 0 })
+const nowTs = ref(Date.now())
+const stopping = ref(false)
+// 上次游戏异常退出记录（非用户主动结束且退出码非 0）
+const lastExit = ref(null)
+let clockTimer = null
 const cancelled = ref(false)
 const progress = ref(0)
 const activeStage = ref(-1)
@@ -213,6 +255,19 @@ const errorPayload = ref({ error: '', exitCode: null, versionId: '' })
 const showLog = ref(false)
 
 const selected = computed(() => store.versions.find((v) => v.id === store.selectedVersionId) || null)
+
+/** 已运行时长：mm:ss / h:mm:ss */
+const elapsedText = computed(() => {
+  const started = Number(gameInfo.value.startedAt) || 0
+  if (!started) return '--:--'
+  let s = Math.max(0, Math.floor((nowTs.value - started) / 1000))
+  const h = Math.floor(s / 3600)
+  s %= 3600
+  const m = Math.floor(s / 60)
+  s %= 60
+  const pad = (n) => String(n).padStart(2, '0')
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
+})
 
 const currentSkin = computed(() => {
   const s = store.settings
@@ -310,6 +365,56 @@ async function resumeGame() {
   } catch (e) {
     status.value = String(e?.message || e)
   }
+}
+
+/** 主动结束游戏（不算异常退出） */
+async function stopGame() {
+  if (stopping.value) return
+  stopping.value = true
+  try {
+    await window.electronAPI?.stopGame?.()
+  } catch { /* 忽略 */ } finally {
+    stopping.value = false
+  }
+}
+
+/** 检查上一次游戏是否异常退出（退出码非 0 且不是用户主动结束） */
+async function checkLastExit() {
+  if (!isAndroid) return
+  try {
+    const res = await window.electronAPI?.getLastGameExit?.()
+    lastExit.value = res && typeof res.exitCode === 'number' && res.exitCode !== 0 ? res : null
+  } catch {
+    lastExit.value = null
+  }
+}
+
+async function dismissCrash() {
+  lastExit.value = null
+  try {
+    await window.electronAPI?.clearLastGameExit?.()
+  } catch { /* 忽略 */ }
+}
+
+/** 崩溃后一键重启：优先使用崩溃记录的版本 */
+async function restartAfterCrash() {
+  const versionId = lastExit.value?.versionId || selected.value?.id
+  await dismissCrash()
+  if (versionId) {
+    const v = store.versions.find((x) => x.id === versionId)
+    if (v) selectVersion(v)
+  }
+  // 进程若仍在运行则只回到游戏，不重复启动
+  try {
+    const st = await window.electronAPI?.isGameRunning?.()
+    const running = typeof st === 'boolean' ? st : !!st?.running
+    gameRunning.value = running
+    if (running) {
+      await resumeGame()
+      return
+    }
+  } catch { /* 忽略 */ }
+  await launch()
 }
 
 async function launch() {
@@ -531,31 +636,76 @@ onMounted(async () => {
           if (msg.running) status.value = t('launch.resumeHint')
           else if (wasRunning) status.value = t('common.ready')
         }
+        // 游戏结束后检查是否异常退出（崩溃卡片）
+        if (!msg.running) {
+          syncGameRunning()
+          checkLastExit()
+        }
       }
     })
   }
   // 面板被缓存：切回时游戏可能仍在后台运行，同步按钮状态
-  if (isAndroid) syncGameRunning()
+  if (isAndroid) {
+    syncGameRunning()
+    checkLastExit()
+  }
+  // 运行时长计时器
+  clockTimer = setInterval(() => { nowTs.value = Date.now() }, 1000)
 })
 onActivated(() => {
   // 面板被 keep-alive 缓存，切回启动页时刷新已安装版本列表
   refresh()
-  if (isAndroid) syncGameRunning()
+  if (isAndroid) {
+    syncGameRunning()
+    checkLastExit()
+  }
 })
 onBeforeUnmount(() => {
   clearTimeout(resetTimer)
+  if (clockTimer) clearInterval(clockTimer)
+  if (gamePollTimer) clearInterval(gamePollTimer)
   if (typeof unsubscribe === 'function') unsubscribe()
   if (typeof unsubscribeGame === 'function') unsubscribeGame()
 })
 
 async function syncGameRunning() {
   try {
-    const res = await window.electronAPI?.isGameRunning?.()
-    const running = typeof res === 'boolean' ? res : !!res?.running
-    gameRunning.value = running
+    const res = await window.electronAPI?.getGameState?.()
+    if (res && typeof res.running === 'boolean') {
+      gameRunning.value = res.running
+      gameInfo.value = {
+        versionId: res.versionId || '',
+        startedAt: Number(res.startedAt) || 0
+      }
+    } else {
+      const flag = await window.electronAPI?.isGameRunning?.()
+      gameRunning.value = typeof flag === 'boolean' ? flag : !!flag?.running
+    }
     if (launching.value) return
-    if (running) status.value = t('launch.resumeHint')
+    if (gameRunning.value) status.value = t('launch.resumeHint')
     else if (status.value === t('launch.resumeHint')) status.value = t('common.ready')
+  } catch { /* 忽略 */ }
+}
+
+/* 游戏进程轮询：进程自行结束时收不到事件，5 秒内自动收起运行卡片 */
+let gamePollTimer = null
+watch(gameRunning, (running) => {
+  if (running && isAndroid) {
+    if (!gamePollTimer) gamePollTimer = setInterval(checkGameAlive, 5000)
+  } else if (gamePollTimer) {
+    clearInterval(gamePollTimer)
+    gamePollTimer = null
+  }
+})
+async function checkGameAlive() {
+  try {
+    const st = await window.electronAPI?.isGameRunning?.()
+    const running = typeof st === 'boolean' ? st : !!st?.running
+    if (!running) {
+      gameRunning.value = false
+      status.value = t('common.ready')
+      checkLastExit()
+    }
   } catch { /* 忽略 */ }
 }
 </script>
@@ -687,6 +837,39 @@ async function syncGameRunning() {
 .player-info { min-width: 0; }
 .player-name { font-size: 17px; font-weight: 600; color: var(--text-primary); }
 .player-label { font-size: 12px; margin-top: 4px; color: var(--text-secondary); }
+
+/* 游戏运行中 / 异常退出卡片 */
+.game-live-card,
+.game-crash-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ctrl-fill-default, #ffffff0f);
+  border: 1px solid var(--ctrl-border, #ffffff12);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+.game-live-card { border-left: 3px solid #4cd3f5; }
+.game-crash-card { border-left: 3px solid #d9534f; }
+.live-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #4cd3f5;
+  box-shadow: 0 0 8px #4cd3f5;
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+.live-info { min-width: 0; flex: 1; }
+.live-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.crash-title { font-size: 14px; font-weight: 600; color: #e0807c; }
+.live-sub { font-size: 12px; margin-top: 3px; }
+.live-actions { display: flex; gap: 8px; flex: 0 0 auto; }
 
 /* .launch-btn 的样式在 src/styles/launcher.css —— 组件根元素拿不到 data-v，scoped 不生效 */
 
