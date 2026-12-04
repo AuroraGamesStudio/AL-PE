@@ -19,23 +19,26 @@
 
       <div class="muted label">{{ t('settings.gameDir') }}</div>
       <div class="row">
-        <TextBox class="grow" :Text="minecraftRoot" @update:Text="minecraftRoot = $event" />
-        <Button :Content="t('common.browse')" @Click="browseRoot" />
+        <TextBox class="grow" :Text="minecraftRoot" :IsReadOnly="isAndroid" @update:Text="minecraftRoot = $event" />
+        <Button v-if="!isAndroid" :Content="t('common.browse')" @Click="browseRoot" />
       </div>
+      <div v-if="isAndroid" class="muted hint">{{ t('settings.gameDirAndroidHint') }}</div>
 
-      <div class="muted label">{{ t('settings.javaPath') }}</div>
-      <div class="row">
-        <TextBox class="grow" :Text="javaPath" :PlaceholderText="t('settings.javaPlaceholder')" @update:Text="javaPath = $event" />
-        <Button :Content="t('common.browse')" @Click="browseJava" />
-      </div>
+      <template v-if="!isAndroid">
+        <div class="muted label">{{ t('settings.javaPath') }}</div>
+        <div class="row">
+          <TextBox class="grow" :Text="javaPath" :PlaceholderText="t('settings.javaPlaceholder')" @update:Text="javaPath = $event" />
+          <Button :Content="t('common.browse')" @Click="browseJava" />
+        </div>
 
-      <CheckBox
-        class="opt"
-        :IsChecked="autoInstallJava"
-        :Content="t('settings.autoJava')"
-        @update:IsChecked="autoInstallJava = $event"
-      />
-      <div class="muted hint">{{ t('settings.autoJavaHint') }}</div>
+        <CheckBox
+          class="opt"
+          :IsChecked="autoInstallJava"
+          :Content="t('settings.autoJava')"
+          @update:IsChecked="autoInstallJava = $event"
+        />
+        <div class="muted hint">{{ t('settings.autoJavaHint') }}</div>
+      </template>
 
       <div class="muted" style="margin:18px 0 6px">
         {{ t('settings.maxMemory') }}：<span class="mem-value">{{ maxMemory }} MB</span>
@@ -77,8 +80,10 @@
 
       <div class="divider"></div>
 
-      <div class="muted label">{{ t('settings.clientId') }}</div>
-      <TextBox class="full" :Text="clientId" PlaceholderText="Azure application (client) ID" @update:Text="clientId = $event" />
+      <template v-if="!isAndroid">
+        <div class="muted label">{{ t('settings.clientId') }}</div>
+        <TextBox class="full" :Text="clientId" PlaceholderText="Azure application (client) ID" @update:Text="clientId = $event" />
+      </template>
 
       <Button
         class="save-btn"
@@ -166,6 +171,15 @@ onMounted(async () => {
     appVersion.value = (await window.electronAPI?.getAppVersion?.()) || ''
   } catch {
     /* 忽略 */
+  }
+  // Android：游戏目录固定为应用内部目录，显示真实路径（只读）
+  if (isAndroid) {
+    try {
+      const root = await window.electronAPI?.getMinecraftRoot?.()
+      if (root) minecraftRoot.value = root
+    } catch {
+      /* 忽略 */
+    }
   }
   try {
     offInstallProgress = window.electronAPI?.onInstallProgress?.((p) => {

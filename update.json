@@ -1,39 +1,50 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T16:30:00Z",
+  "updatedAt": "2026-12-04T14:10:00Z",
   "latest": {
-    "version": "1.0.1.13",
-    "versionCode": 14,
+    "version": "1.0.1.14",
+    "versionCode": 15,
     "date": "2026-12-04",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.13",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.14",
     "notes": [
-      "移除 Android WebView 点击按钮时出现的蓝色高亮框与焦点描边",
-      "触屏点击不再留下焦点框，键盘/手柄导航仍保留焦点提示",
-      "启动器与游戏内控件层同步生效"
+      "修复生产构建中样式变量失效：明亮主题侧边栏发黑、悬浮按钮透明",
+      "修复 Android 设置页游戏目录为空且可编辑，改为只读显示真实目录",
+      "Android 端隐藏无效的 Java 路径与 Microsoft Client ID 设置项",
+      "内置主题内容变化时随版本自动更新（电脑端与手机端一致）"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.13/AL-PE-1.0.1.13-x86_64.apk",
-          "size": 179316014,
-          "sha1": "2e5e5a4000da246bae776f1b1f6ca8148062721e"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.14/AL-PE-1.0.1.14-x86_64.apk",
+          "size": 179316302,
+          "sha1": "17caa9233abd25cc9e94f753914bffca8beb7e6e"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.13/AL-PE-1.0.1.13-arm64-v8a.apk",
-          "size": 180206887,
-          "sha1": "b2ea3d87ecc2d93f3cb12a0c9ad28b51d677f1c0"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.14/AL-PE-1.0.1.14-arm64-v8a.apk",
+          "size": 180207179,
+          "sha1": "69a7473b86c5031493a7c93735fc0126cc1190d8"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.13/AL-PE-1.0.1.13-win-x64.exe",
-        "size": 161712665,
-        "sha1": "6bf87a3d61f47afab6c0d57330b194dc7cb006c0"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.14/AL-PE-1.0.1.14-win-x64.exe",
+        "size": 161712816,
+        "sha1": "f6eebc3b19638c054f8ef335e4aa6424fb2c63cf"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.14",
+      "versionCode": 15,
+      "date": "2026-12-04",
+      "notes": [
+        "修复生产构建中样式变量失效（明亮主题侧栏发黑 / 悬浮按钮透明）",
+        "Android 设置页只读显示真实游戏目录，隐藏无效的 Java 与 Client ID 选项",
+        "内置主题随版本更新"
+      ]
+    },
     {
       "version": "1.0.1.13",
       "versionCode": 14,

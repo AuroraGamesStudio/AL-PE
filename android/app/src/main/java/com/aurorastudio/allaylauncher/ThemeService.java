@@ -72,7 +72,7 @@ public class ThemeService {
         return result;
     }
 
-    /** 把 APK 内置主题补齐到主题目录（已存在的同名文件不覆盖，保留用户修改） */
+    /** 把 APK 内置主题补齐到主题目录：内容与内置版本不同（含缺失）时覆盖，与电脑端一致 */
     private void ensureBuiltinThemes() {
         try {
             File dir = new File(Paths.getThemesDir(context));
@@ -81,18 +81,30 @@ public class ThemeService {
             for (String name : names) {
                 if (!name.endsWith(".yml") && !name.endsWith(".yaml")) continue;
                 File out = new File(dir, name);
-                if (out.exists()) continue;
-                try (InputStream in = context.getAssets().open(ASSET_THEMES + "/" + name);
-                     FileOutputStream os = new FileOutputStream(out)) {
-                    byte[] buf = new byte[8192];
-                    int n;
-                    while ((n = in.read(buf)) != -1) {
-                        os.write(buf, 0, n);
-                    }
-                } catch (Exception ignored) {
+                String assetText = readAsset(ASSET_THEMES + "/" + name);
+                if (assetText == null) continue;
+                if (out.exists()) {
+                    String existing = readFully(out);
+                    if (assetText.equals(existing)) continue;
+                }
+                try (FileOutputStream os = new FileOutputStream(out)) {
+                    os.write(assetText.getBytes("UTF-8"));
                 }
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /** 读取 assets 文本；失败返回 null */
+    private String readAsset(String path) {
+        try (InputStream in = context.getAssets().open(path)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        } catch (Throwable t) {
+            return null;
         }
     }
 
