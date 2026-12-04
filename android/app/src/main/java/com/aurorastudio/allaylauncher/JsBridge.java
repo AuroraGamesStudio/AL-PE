@@ -463,6 +463,9 @@ public class JsBridge {
         if (method.equals("isGameRunning") || method.equals("launch:is-running")) {
             return launchService.isRunning();
         }
+        if (method.equals("resumeGame") || method.equals("launch:resume")) {
+            return launchService.resume();
+        }
         if (method.equals("findOrphanGames") || method.equals("launch:find-orphan")) {
             return launchService.findOrphan();
         }

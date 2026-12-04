@@ -52,7 +52,7 @@
         FontSize="16"
         HorizontalAlignment="Stretch"
         :Content="launchButtonLabel"
-        :IsEnabled="!!selected && !launching"
+        :IsEnabled="(!!selected || gameRunning) && !launching"
         @Click="launch"
       />
 
@@ -172,10 +172,12 @@ const brandName = computed(() => {
   return title ? `${title} · 悦灵启动器` : 'Allay Launcher · 悦灵启动器'
 })
 
-/** 启动按钮文案：v2 主题可配置前置图标（如猫爪 🐾） */
+/** 启动按钮文案：游戏在后台运行时变为「返回游戏」；v2 主题可配置前置图标（如猫爪 🐾） */
 const launchButtonLabel = computed(() => {
   const icon = store.activeTheme?.launchButtonIcon
-  const text = launching.value ? t('launch.launching') : t('launch.start')
+  const text = gameRunning.value
+    ? t('launch.resume')
+    : launching.value ? t('launch.launching') : t('launch.start')
   return icon ? `${icon} ${text}` : text
 })
 
@@ -184,6 +186,9 @@ const DONE_GLYPH = '\u2714' // ✔
 
 const status = ref(t('common.ready'))
 const launching = ref(false)
+// Android：游戏进程仍在后台运行，点击主按钮可返回游戏画面
+const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
+const gameRunning = ref(false)
 const cancelled = ref(false)
 const progress = ref(0)
 const activeStage = ref(-1)
@@ -191,6 +196,7 @@ const stageDone = ref(-1)      // 已完成的最高阶段索引
 const failed = ref(false)
 const deleteDialog = ref(null)
 let unsubscribe = null
+let unsubscribeGame = null
 let resetTimer = null
 
 // 缺少 Java 运行时 → 弹出准备界面
@@ -293,8 +299,27 @@ async function doCancel() {
   } catch { /* ignore */ }
 }
 
+/** 返回后台运行中的游戏画面（不重启游戏） */
+async function resumeGame() {
+  try {
+    const res = await window.electronAPI?.resumeGame?.()
+    if (res && res.success === false) {
+      gameRunning.value = false
+      status.value = res.message || t('launch.resumeFailed')
+    }
+  } catch (e) {
+    status.value = String(e?.message || e)
+  }
+}
+
 async function launch() {
-  if (!selected.value || launching.value) return
+  if (launching.value) return
+  // 游戏仍在后台运行：返回游戏而不是重新启动
+  if (gameRunning.value) {
+    await resumeGame()
+    return
+  }
+  if (!selected.value) return
   clearTimeout(resetTimer)
   launching.value = true
   failed.value = false
@@ -492,23 +517,47 @@ onMounted(async () => {
     })
   }
   if (window.electronAPI?.onGameState) {
-    window.electronAPI.onGameState((msg) => {
+    unsubscribeGame = window.electronAPI.onGameState((msg) => {
       if (msg?.cancelled) {
         cancelled.value = false
         launching.value = false
         status.value = t('common.cancel')
       }
+      if (typeof msg?.running === 'boolean') {
+        const wasRunning = gameRunning.value
+        gameRunning.value = msg.running
+        // 状态栏跟随游戏运行状态：后台运行提示 / 游戏已退出回到就绪
+        if (!launching.value) {
+          if (msg.running) status.value = t('launch.resumeHint')
+          else if (wasRunning) status.value = t('common.ready')
+        }
+      }
     })
   }
+  // 面板被缓存：切回时游戏可能仍在后台运行，同步按钮状态
+  if (isAndroid) syncGameRunning()
 })
 onActivated(() => {
   // 面板被 keep-alive 缓存，切回启动页时刷新已安装版本列表
   refresh()
+  if (isAndroid) syncGameRunning()
 })
 onBeforeUnmount(() => {
   clearTimeout(resetTimer)
   if (typeof unsubscribe === 'function') unsubscribe()
+  if (typeof unsubscribeGame === 'function') unsubscribeGame()
 })
+
+async function syncGameRunning() {
+  try {
+    const res = await window.electronAPI?.isGameRunning?.()
+    const running = typeof res === 'boolean' ? res : !!res?.running
+    gameRunning.value = running
+    if (launching.value) return
+    if (running) status.value = t('launch.resumeHint')
+    else if (status.value === t('launch.resumeHint')) status.value = t('common.ready')
+  } catch { /* 忽略 */ }
+}
 </script>
 
 <style scoped>

@@ -117,6 +117,34 @@ public class LaunchService {
                 && android.os.SystemClock.uptimeMillis() - lastLaunchAt < LAUNCH_GRACE_MS;
     }
 
+    /**
+     * 返回正在运行的游戏：把已有的 GameActivity 重新带回前台，不重新启动游戏。
+     * 只有当 :game 进程仍在、且游戏画面（Activity）尚未销毁时才允许，避免重复创建 JVM。
+     */
+    public JsonObject resume() {
+        JsonObject result = new JsonObject();
+        result.addProperty("success", false);
+        int pid = findGameProcessPid();
+        if (pid <= 0) {
+            result.addProperty("message", "游戏进程已结束");
+            return result;
+        }
+        if (!GameActivity.isAlive(context, pid)) {
+            result.addProperty("message", "游戏画面已关闭，请重新启动游戏");
+            return result;
+        }
+        try {
+            Intent intent = new Intent(context, GameActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            context.startActivity(intent);
+            result.addProperty("success", true);
+            result.addProperty("message", "已返回游戏");
+        } catch (Exception e) {
+            result.addProperty("message", "返回游戏失败: " + e.getMessage());
+        }
+        return result;
+    }
+
     /** 残留游戏进程：启动器可见但 :game 仍在运行 */
     public JsonObject findOrphan() {
         JsonObject o = new JsonObject();

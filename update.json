@@ -1,39 +1,48 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T12:30:00Z",
+  "updatedAt": "2026-12-04T13:40:00Z",
   "latest": {
-    "version": "1.0.1.9",
-    "versionCode": 10,
+    "version": "1.0.1.10",
+    "versionCode": 11,
     "date": "2026-12-04",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.9",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.10",
     "notes": [
-      "修复设备码登录一直卡在“正在请求登录代码”的问题",
-      "再次点击登录会立即取消上一次等待，重新生成代码，不再排队阻塞",
-      "Android 生成代码后立即恢复按钮，可随时重试；登录成功自动加入账户列表"
+      "新增「返回游戏」：从游戏切回主界面后，只要游戏进程还在，可一键回到游戏画面",
+      "启动页主按钮会变成「返回游戏」，右下角同时提供返回按钮；不会重启游戏",
+      "游戏退出后自动恢复为「启动游戏」，状态栏提示同步复位"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.9/AL-PE-1.0.1.9-x86_64.apk",
-          "size": 179410323,
-          "sha1": "472afa44b9507f1c05f5711eab2777f585d8684a"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.10/AL-PE-1.0.1.10-x86_64.apk",
+          "size": 180344530,
+          "sha1": "a1c2e6fa8670435582f9e46ef2369c3cbb503821"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.9/AL-PE-1.0.1.9-arm64-v8a.apk",
-          "size": 180301196,
-          "sha1": "2d251ebe2c129ecbc6b0d165c014ec360fb467b1"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.10/AL-PE-1.0.1.10-arm64-v8a.apk",
+          "size": 181235403,
+          "sha1": "1fa3140f721a7cb9d4c5072635bf4ef64277cb7c"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.9/AL-PE-1.0.1.9-win-x64.exe",
-        "size": 161705111,
-        "sha1": "f1150d82045d89f7484472d5a10a21192d9a7fdc"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.10/AL-PE-1.0.1.10-win-x64.exe",
+        "size": 161707087,
+        "sha1": "ca991f6b1db2932c52f38efe7d3195c32c00929a"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.10",
+      "versionCode": 11,
+      "date": "2026-12-04",
+      "notes": [
+        "新增「返回游戏」：游戏进程未停止时可回到游戏画面",
+        "启动页主按钮与右下角悬浮按钮均支持返回游戏"
+      ]
+    },
     {
       "version": "1.0.1.9",
       "versionCode": 10,

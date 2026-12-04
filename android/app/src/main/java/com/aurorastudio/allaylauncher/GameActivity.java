@@ -49,6 +49,8 @@ public class GameActivity extends AppCompatActivity {
     public static final String EXTRA_VERSION_ID = "versionId";
     public static final String EXTRA_OPTIONS = "options";
     public static final String ACTION_STOP_GAME = "com.aurorastudio.allaylauncher.STOP_GAME";
+    /** 游戏画面存活标记（跨进程文件）：启动器据此判断能否「返回游戏」 */
+    private static final String ALIVE_MARKER = "game_activity.alive";
 
     private FrameLayout rootLayout;
     private MinecraftGLSurface gameSurface;
@@ -87,9 +89,46 @@ public class GameActivity extends AppCompatActivity {
         }
     };
 
+    private void clearAliveMarker() {
+        try {
+            File marker = new File(getCacheDir(), ALIVE_MARKER);
+            if (marker.exists()) marker.delete();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** 写入存活标记（含 :game 进程 pid，用于排除上次异常退出残留的标记） */
+    private void writeAliveMarker() {
+        try (java.io.FileOutputStream out =
+                     new java.io.FileOutputStream(new File(getCacheDir(), ALIVE_MARKER))) {
+            out.write(String.valueOf(android.os.Process.myPid()).getBytes("UTF-8"));
+        } catch (Throwable t) {
+            Log.w(TAG, "写入游戏存活标记失败", t);
+        }
+    }
+
+    /** 游戏画面是否仍存活：标记存在，且记录的 pid 与正在运行的 :game 进程一致 */
+    public static boolean isAlive(Context context, int expectedPid) {
+        try {
+            File marker = new File(context.getCacheDir(), ALIVE_MARKER);
+            if (!marker.exists()) return false;
+            byte[] buf = new byte[16];
+            int n;
+            try (java.io.FileInputStream in = new java.io.FileInputStream(marker)) {
+                n = in.read(buf);
+            }
+            if (n <= 0) return false;
+            int pid = Integer.parseInt(new String(buf, 0, n, "UTF-8").trim());
+            return pid == expectedPid;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        writeAliveMarker();
 
         // WebView 不允许两个进程共用同一数据目录：启动器进程已占用默认目录，
         // 游戏进程（:game）必须使用独立后缀，否则创建 WebView 时会崩溃。
@@ -313,6 +352,7 @@ public class GameActivity extends AppCompatActivity {
             controlView.destroy();
             controlView = null;
         }
+        clearAliveMarker();
         super.onDestroy();
     }
 

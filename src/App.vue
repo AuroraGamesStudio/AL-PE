@@ -139,6 +139,20 @@
       </transition>
 
       <div class="dock-actions">
+        <!-- 游戏运行中：返回游戏画面（游戏进程仍在时可用） -->
+        <transition name="fade">
+          <button
+            v-if="gameRunning && isAndroid"
+            class="resume-fab"
+            :title="t('dock.resumeGame')"
+            @click="resumeGame"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24">
+              <path d="M8 5 L19 12 L8 19 Z" fill="currentColor" />
+            </svg>
+          </button>
+        </transition>
+
         <!-- 游戏运行中：强制结束 Minecraft 进程 -->
         <transition name="fade">
           <button
@@ -283,6 +297,8 @@ const dockOpen = ref(false)
 const dockVisible = ref(true)
 // 游戏进程是否正在运行（控制“结束运行”按钮显隐）
 const gameRunning = ref(false)
+// Android 才有独立的游戏 Activity，支持“返回游戏”
+const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
 // 正在结束运行中（按钮禁用，防止重复点击）
 const stopping = ref(false)
 const showEula = ref(false)
@@ -619,6 +635,17 @@ async function onRateChange(value) {
   } catch { /* 忽略 */ }
 }
 
+/* ---------------- 返回游戏（不重启游戏，把后台画面带回前台） ---------------- */
+async function resumeGame() {
+  try {
+    const res = await window.electronAPI?.resumeGame?.()
+    if (res && res.success === false) {
+      // 游戏画面/进程已不在，隐藏悬浮按钮
+      gameRunning.value = false
+    }
+  } catch { /* 忽略 */ }
+}
+
 /* ---------------- 结束运行（强制结束 Minecraft 进程） ---------------- */
 async function stopGame() {
   if (stopping.value) return
@@ -817,4 +844,19 @@ function toFileUrl(p) {
 }
 .stop-fab:hover { background: #c9302c; transform: translateY(-1px); }
 .stop-fab:disabled { opacity: .6; cursor: default; transform: none; }
+.resume-fab {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent-fill);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+  transition: background .12s ease, transform .12s ease;
+}
+.resume-fab:hover { background: var(--accent-hover); transform: translateY(-1px); }
 </style>
