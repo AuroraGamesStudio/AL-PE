@@ -1,0 +1,19 @@
+# Allay Launcher 主题：樱花粉
+id: pink
+name: 樱花粉
+nameEn: Sakura
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#F54C9A"
+  background: "#251A22"
+  surface: "#31222C"
+  surfaceAlt: "#3C2A36"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: false
+  opacity: 88

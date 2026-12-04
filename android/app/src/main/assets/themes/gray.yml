@@ -1,0 +1,19 @@
+# Allay Launcher 主题：石墨灰
+id: gray
+name: 石墨灰
+nameEn: Graphite
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#8A8F99"
+  background: "#1C1D20"
+  surface: "#26272B"
+  surfaceAlt: "#2F3035"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: false
+  opacity: 88

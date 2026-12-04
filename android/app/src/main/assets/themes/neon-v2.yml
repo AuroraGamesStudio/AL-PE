@@ -1,0 +1,55 @@
+# Allay Launcher 主题 v2：霓虹赛博
+#
+# v2 特性：
+#   - title：赛博朋克风格标题
+#   - icon： 自定义图标
+#   - colors：深色背景 + 青色/品红霓虹配色
+#   - cssVariables：等宽字体 + 霓虹 glow 效果
+#   - cssRules：进度条改为渐变霓虹，边框带发光效果
+
+id: neon-v2
+name: 霓虹赛博
+nameEn: Neon Cyber
+author: AuroraStudio
+version: 2
+
+title: '赛博启动器'
+icon: 'neon.ico'
+
+colors:
+  accent: "#00F0FF"
+  background: "#0A0E17"
+  surface: "#111827"
+  surfaceAlt: "#1A2235"
+  border: "#1E3A5F"
+  text: "#E0F7FA"
+  textMuted: "#5A7A9A"
+
+window:
+  glass: true
+  opacity: 85
+
+cssVariables:
+  --font: "'JetBrains Mono', 'Fira Code', 'Microsoft YaHei UI', monospace"
+  --card-shadow: "0 0 20px rgba(0, 240, 255, 0.12), 0 4px 32px rgba(0, 0, 0, 0.5)"
+  --accent-soft: "rgba(0, 240, 255, 0.10)"
+  --accent-line: "rgba(0, 240, 255, 0.40)"
+  --accent-glow: "rgba(0, 240, 255, 0.35)"
+
+cssRules: |
+  /* 霓虹发光边框 */
+  .card {
+    border-color: rgba(0, 240, 255, 0.2);
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.08), var(--card-shadow);
+  }
+  /* 进度条改为青色渐变 */
+  .progressbar > span {
+    background: linear-gradient(90deg, #00F0FF, #BF00FF) !important;
+  }
+  /* 导航选中项霓虹光晕 */
+  .navbtn.active {
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+  }
+  .navbtn.active::before {
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+  }

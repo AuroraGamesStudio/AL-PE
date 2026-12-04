@@ -1,0 +1,19 @@
+# Allay Launcher 主题：天空青
+id: cyan
+name: 天空青
+nameEn: Sky
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#4CD3F5"
+  background: "#14212A"
+  surface: "#1C2C37"
+  surfaceAlt: "#243744"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: false
+  opacity: 88

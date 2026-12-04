@@ -1,0 +1,19 @@
+# Allay Launcher 主题：紫罗兰
+id: purple
+name: 紫罗兰
+nameEn: Violet
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#9A6BF5"
+  background: "#1C1A26"
+  surface: "#262233"
+  surfaceAlt: "#2F2A40"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: false
+  opacity: 88

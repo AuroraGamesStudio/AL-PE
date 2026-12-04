@@ -1,0 +1,19 @@
+# Allay Launcher 主题：玻璃蓝
+id: glass
+name: 玻璃蓝
+nameEn: Glass Blue
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#4C8BF5"
+  background: "#1B1C22"
+  surface: "#25262E"
+  surfaceAlt: "#2E2F39"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: true
+  opacity: 82

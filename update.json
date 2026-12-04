@@ -1,40 +1,50 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T14:30:00Z",
+  "updatedAt": "2026-12-04T15:40:00Z",
   "latest": {
-    "version": "1.0.1.11",
-    "versionCode": 12,
+    "version": "1.0.1.12",
+    "versionCode": 13,
     "date": "2026-12-04",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.11",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.12",
     "notes": [
-      "启动页新增「游戏运行中」卡片：显示版本、运行时长，可直接返回游戏或结束运行",
-      "游戏异常退出（退出码非 0）后自动提示，可一键重启原版本",
-      "下载支持真正的断点续传：中断/关闭后再次下载会从断点继续（PC 多线程分片同样支持）",
-      "游戏进程结束后，运行卡片与悬浮按钮会自动收起"
+      "修复电脑端主题在手机端不生效 / 显示错乱：Android 现在完整解析主题 yml",
+      "主题颜色、字体、背景图/视频、v2 装饰、按钮图标与自定义 CSS 在手机端全部生效",
+      "手机端自动隐藏桌面窗口标题栏与最小化/最大化/关闭按钮，收紧布局适配窄屏",
+      "13 个内置主题随 APK 提供，手机端首次使用自动补齐，与电脑端主题列表一致"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.11/AL-PE-1.0.1.11-x86_64.apk",
-          "size": 179303860,
-          "sha1": "6884d73739b6e1edf8586975c570b4a56525b04c"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.12/AL-PE-1.0.1.12-x86_64.apk",
+          "size": 179315906,
+          "sha1": "1f04dbc00c321c010614c03300bd3cdb10ec6b5d"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.11/AL-PE-1.0.1.11-arm64-v8a.apk",
-          "size": 180194733,
-          "sha1": "924ec4d2c98a14930a05b1a4549eed836f309f56"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.12/AL-PE-1.0.1.12-arm64-v8a.apk",
+          "size": 180206779,
+          "sha1": "72aad696f228e7340a182a31d87b3972f63d82f3"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.11/AL-PE-1.0.1.11-win-x64.exe",
-        "size": 161709775,
-        "sha1": "e6c67dd8cb2b39ab3f9ecde4dc33e319314bb1b2"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.12/AL-PE-1.0.1.12-win-x64.exe",
+        "size": 161712643,
+        "sha1": "55e9988e5b0095b4f5bc58681171466b0d7e3148"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.12",
+      "versionCode": 13,
+      "date": "2026-12-04",
+      "notes": [
+        "修复电脑端主题在手机端适配不正常（完整解析主题 yml）",
+        "手机端隐藏桌面标题栏/窗口按钮并适配窄屏布局",
+        "内置 13 个主题随 APK 提供"
+      ]
+    },
     {
       "version": "1.0.1.11",
       "versionCode": 12,
@@ -78,15 +88,6 @@
       "notes": [
         "正版登录改为设备码流程（内置 Minecraft Launcher clientId）",
         "修复账户页登录立即失败/回调缺失"
-      ]
-    },
-    {
-      "version": "1.0.1.6",
-      "versionCode": 7,
-      "date": "2026-12-04",
-      "notes": [
-        "新增 Windows 便携版 exe",
-        "修复应用内更新无法唤起系统安装程序（REQUEST_INSTALL_PACKAGES）"
       ]
     }
   ]

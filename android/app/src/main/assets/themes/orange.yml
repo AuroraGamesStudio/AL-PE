@@ -1,0 +1,19 @@
+# Allay Launcher 主题：落日橙
+id: orange
+name: 落日橙
+nameEn: Sunset
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#F59A4C"
+  background: "#241E17"
+  surface: "#2F2820"
+  surfaceAlt: "#3A3227"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: false
+  opacity: 88

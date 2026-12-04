@@ -1,0 +1,57 @@
+# Allay Launcher 主题 v2：樱花二次元
+#
+# v2 特性：
+#   - title：自定义窗口标题（"悦灵启动器" 替代默认的 "Allay Launcher"）
+#   - icon：  自定义窗口图标（需要把 sakura.ico 放到 themes 目录）
+#   - colors：二次元粉色调配色
+#   - cssVariables：覆盖字体和卡片阴影为粉色柔光
+#   - cssRules：按钮改为药丸形圆角、完成图标用花朵 ✿
+
+id: sakura-v2
+name: 樱花二次元
+nameEn: Sakura Anime
+author: AuroraStudio
+version: 2
+
+# 窗口标题（空串则保持默认）
+title: '悦灵启动器'
+
+# 自定义图标（路径相对于 themes 目录，支持 .ico / .png）
+icon: 'sakura.ico'
+
+colors:
+  accent: "#F54C9A"
+  background: "#2A1B22"
+  surface: "#35222D"
+  surfaceAlt: "#3F2A38"
+  border: "#4A3240"
+  text: "#FFF0F5"
+  textMuted: "#D4A0B8"
+
+window:
+  glass: false
+  opacity: 90
+
+# 运行时直接注入 :root 的 CSS 变量
+cssVariables:
+  --font: "'Segoe UI', 'Microsoft YaHei UI', 'Noto Sans CJK SC', sans-serif"
+  --card-shadow: "0 4px 28px rgba(245, 76, 154, 0.18)"
+  --accent-soft: "rgba(245, 76, 154, 0.12)"
+  --accent-line: "rgba(245, 76, 154, 0.35)"
+  --accent-glow: "rgba(245, 76, 154, 0.28)"
+
+# 追加到页面的额外 CSS 规则（多行字符串）
+cssRules: |
+  /* 主启动按钮改为药丸形 */
+  .launch-btn {
+    border-radius: 28px !important;
+  }
+  /* 阶段完成图标用花朵代替对号 */
+  .stage-item.done .stage-dot::after {
+    content: '✿';
+    font-size: 11px;
+  }
+  /* 卡片添加粉色柔光描边 */
+  .card {
+    border-color: rgba(245, 76, 154, 0.25);
+  }

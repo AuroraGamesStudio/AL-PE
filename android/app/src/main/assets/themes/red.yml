@@ -1,0 +1,19 @@
+# Allay Launcher 主题：烈焰红
+id: red
+name: 烈焰红
+nameEn: Flame
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#F5544C"
+  background: "#251A1B"
+  surface: "#312224"
+  surfaceAlt: "#3C2A2C"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: false
+  opacity: 88

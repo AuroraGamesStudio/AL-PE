@@ -1,5 +1,7 @@
 import { reactive } from 'vue'
 import { setLocale } from '../i18n.js'
+import { parseYaml } from '../../electron/services/Yaml.js'
+import { normalizeTheme } from '../services/theme-normalize.js'
 
 const api = () => window.electronAPI
 
@@ -224,7 +226,20 @@ export async function loadThemes() {
   }
   try {
     const list = await api().listThemes()
-    store.themes = Array.isArray(list) && list.length ? list : [FALLBACK_THEME]
+    // Android 端原生只回传 yml 原文（yaml 字段），在这里解析并规范化，
+    // 保证电脑端主题的颜色 / v2 字段 / 装饰 / CSS 覆盖在手机端完全一致。
+    const themes = (Array.isArray(list) ? list : []).map((th) => {
+      if (th && typeof th.yaml === 'string' && th.yaml.trim()) {
+        try {
+          return normalizeTheme(parseYaml(th.yaml), th.id)
+        } catch (e) {
+          console.error('解析主题失败', th.id, e)
+          return th
+        }
+      }
+      return th
+    })
+    store.themes = themes.length ? themes : [FALLBACK_THEME]
   } catch (e) {
     console.error('加载主题失败', e)
     store.themes = [FALLBACK_THEME]

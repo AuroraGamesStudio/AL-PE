@@ -1,0 +1,19 @@
+# Allay Launcher 主题：森林绿
+id: green
+name: 森林绿
+nameEn: Forest
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#3FB950"
+  background: "#16211A"
+  surface: "#1E2C23"
+  surfaceAlt: "#26362C"
+  border: "#3A3B47"
+  text: "#EDEDF2"
+  textMuted: "#9AA0AE"
+
+window:
+  glass: false
+  opacity: 88

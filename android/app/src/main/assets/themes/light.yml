@@ -1,0 +1,19 @@
+# Allay Launcher 主题：明亮白
+id: light
+name: 明亮白
+nameEn: Light
+author: AuroraStudio
+version: 1
+
+colors:
+  accent: "#3A78E0"
+  background: "#F4F5F8"
+  surface: "#FFFFFF"
+  surfaceAlt: "#EDEFF4"
+  border: "#D6DAE3"
+  text: "#1E2028"
+  textMuted: "#5A6070"
+
+window:
+  glass: false
+  opacity: 88
