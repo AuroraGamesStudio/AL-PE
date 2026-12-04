@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T00:40:00Z",
+  "updatedAt": "2026-12-04T02:00:00Z",
   "latest": {
     "version": "1.0.1.6",
     "versionCode": 7,
@@ -9,6 +9,7 @@
     "mandatory": false,
     "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.6",
     "notes": [
+      "新增 Windows 便携版 exe（设置页检查更新可直接下载、替换并重启）",
       "修复应用内更新无法唤起系统安装程序（新增安装 APK 权限）",
       "更新包下载改为镜像优先、官方兜底（修复直连 GitHub 被重置）",
       "设置页新增「启动器更新」，更新源内置",
@@ -28,7 +29,11 @@
           "sha1": "87ab009a042b9552c7555e926e9498f4d44cff2b"
         }
       },
-      "windows": null
+      "windows": {
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.6/AL-PE-1.0.1.6-win-x64.exe",
+        "size": 161703953,
+        "sha1": "f48106317ee7adb9c602b77955190fe5a238589e"
+      }
     }
   },
   "history": [
@@ -37,6 +42,7 @@
       "versionCode": 7,
       "date": "2026-12-04",
       "notes": [
+        "新增 Windows 便携版 exe",
         "修复应用内更新无法唤起系统安装程序（REQUEST_INSTALL_PACKAGES）"
       ]
     },
