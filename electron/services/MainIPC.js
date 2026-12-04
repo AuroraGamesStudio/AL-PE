@@ -919,8 +919,7 @@ export class MainIPC {
     ipcMain.handle('auth:microsoft-login', async (_, clientId) => {
       const { MicrosoftAuthService } = await import('./MicrosoftAuthService.js')
       const authService = new MicrosoftAuthService(clientId)
-      const account = await authService.loginWithBrowser(
-        clientId,
+      const account = await authService.loginWithDeviceCode(
         (msg) => this._report({ stageIndex: 0, stage: 'login', percent: 30, message: String(msg) }),
         null
       )

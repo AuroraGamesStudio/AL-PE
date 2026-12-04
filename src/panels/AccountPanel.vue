@@ -730,6 +730,8 @@ async function setView(mode) {
 const accounts = computed(() => (Array.isArray(settings.accounts) ? settings.accounts : []))
 const accBusy = ref(false)
 const accStatus = ref('')
+const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
+let offLoginProgress = null
 const confirmKey = ref('')
 const addForm = ref('') // '' | 'littleskin' | 'custom'
 const addUser = ref('')
@@ -821,8 +823,21 @@ async function addMicrosoftAccount() {
   accBusy.value = true
   accStatus.value = tt('accmulti.busy')
   try {
-    const res = await window.electronAPI.microsoftLogin(settings.microsoftClientId)
-    const acc = res?.account
+    const res = await window.electronAPI.microsoftLogin(settings.microsoftClientId || '')
+    let acc = res?.account
+    if (!acc && isAndroid) {
+      // Android：设备码登录在原生后台完成，轮询本地账号直到成功或超时
+      const deadline = Date.now() + 5 * 60 * 1000
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        const current = await window.electronAPI.getAccounts?.()
+        if (current && current.name) {
+          acc = current
+          break
+        }
+        if (/失败|过期|取消/.test(accStatus.value)) break
+      }
+    }
     if (!acc) {
       accStatus.value = tt('accmulti.loginFailed')
       return
@@ -891,10 +906,19 @@ onMounted(() => {
   window.addEventListener('click', closeMenu)
   // 在线账户进入页面时自动刷新头像
   refreshAvatar(true)
+  // 微软设备码登录的进度（含用户代码）实时显示在账户状态里
+  try {
+    offLoginProgress = window.electronAPI?.onLaunchProgress?.((p) => {
+      if (p && p.stage === 'login' && p.message) accStatus.value = p.message
+    })
+  } catch {
+    /* 忽略 */
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('click', closeMenu)
+  if (typeof offLoginProgress === 'function') offLoginProgress()
 })
 </script>
 

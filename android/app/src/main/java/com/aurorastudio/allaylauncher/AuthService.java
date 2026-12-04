@@ -46,6 +46,14 @@ public class AuthService {
     private static final String OAUTH_TOKEN =
             "https://login.live.com/oauth20_token.srf";
 
+    // 设备码登录：公开 clientId 在 v2 端点会报 AADSTS700016，必须用 live.com 的老式端点
+    private static final String DEVICE_CODE =
+            "https://login.live.com/oauth20_connect.srf";
+    private static final String DEVICE_TOKEN =
+            "https://login.live.com/oauth20_token.srf";
+    private static final String DEVICE_SCOPE =
+            "service::user.auth.xboxlive.com::MBI_SSL";
+
     // Xbox Live 端点
     private static final String XBOX_AUTH =
             "https://user.auth.xboxlive.com/user/authenticate";
@@ -82,49 +90,28 @@ public class AuthService {
     public void startLogin() {
         executor.execute(() -> {
             try {
-                String[] pkce = generatePKCE();
-                String codeVerifier = pkce[0];
-                String codeChallenge = pkce[1];
+                notifyProgress("正在请求登录代码...");
+                JsonObject device = requestDeviceCode();
+                String userCode = device.get("user_code").getAsString();
+                String verifyUri = device.has("verification_uri")
+                        ? device.get("verification_uri").getAsString()
+                        : "https://www.microsoft.com/link";
+                notifyProgress("请在浏览器打开 " + verifyUri + " 并输入代码：" + userCode);
+                Log.i(TAG, "设备码: " + userCode + " 地址: " + verifyUri);
 
-                // 保存 verifier 供回调时使用
-                accountManager.setPkceVerifier(codeVerifier);
-                Log.i(TAG, "PKCE 已生成，等待回调...");
-
-                // 构造 OAuth 授权 URL
-                String authUrl = OAUTH_AUTHORIZE + "?" + joinParams(
-                        "client_id", CLIENT_ID,
-                        "response_type", "code",
-                        "redirect_uri", Uri.encode(REDIRECT_URI),
-                        "scope", Uri.encode(SCOPE),
-                        "code_challenge", Uri.encode(codeChallenge),
-                        "code_challenge_method", "S256"
-                );
-
-                Log.i(TAG, "打开浏览器: " + authUrl);
-
-                // 在打开浏览器前，注册待处理的回调
-                AuthCallbackActivity.setPendingCallback(new AuthCallbackActivity.CallbackPending() {
-                    @Override
-                    public void onResult(String code) {
-                        completeLogin(code);
-                    }
-                    @Override
-                    public void onError(String error) {
-                        notifyError("登录被取消: " + error);
-                    }
-                });
-
-                // 通过 Intent 打开系统浏览器
+                // 通过 Intent 打开系统浏览器（设备码页面）
                 new Handler(Looper.getMainLooper()).post(() -> {
                     android.content.Intent intent = new android.content.Intent(
                             android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(authUrl));
+                            android.net.Uri.parse(verifyUri));
                     intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
                     context.startActivity(intent);
                 });
 
+                JsonObject msToken = pollDeviceToken(device);
+                finishLogin(msToken);
             } catch (Exception e) {
-                Log.e(TAG, "启动登录失败", e);
+                Log.e(TAG, "设备码登录失败", e);
                 notifyError(e.getMessage());
             }
         });
@@ -143,64 +130,64 @@ public class AuthService {
                     return;
                 }
 
-                // 1. 微软 token
                 JsonObject msToken = requestMsToken(authCode, codeVerifier);
-                String msAccessToken = msToken.get("access_token").getAsString();
-
-                // 2. Xbox Live 认证
-                JsonObject xboxResp = requestXboxAuth(msAccessToken);
-                JsonObject responseData = xboxResp.getAsJsonObject("ResponseData");
-                String xboxToken = responseData.get("Token").getAsString();
-                JsonArray xui = responseData.getAsJsonObject("DisplayClaims")
-                        .getAsJsonArray("xui");
-                String uhs = xui.get(0).getAsJsonObject().get("uhs").getAsString();
-
-                // 3. XSTS 认证
-                JsonObject xstsResp = requestXstsAuth(xboxToken);
-                String xstsToken = xstsResp.getAsJsonObject("ResponseData")
-                        .get("Token").getAsString();
-
-                // 4. Minecraft token
-                String identityToken = "XBL3.0 x=" + uhs + ";" + xstsToken;
-                JsonObject mcResp = requestMcToken(identityToken);
-                String mcAccessToken = mcResp.get("access_token").getAsString();
-
-                // 5. 获取玩家信息
-                JsonObject profile = requestMcProfile(mcAccessToken);
-                String playerName = profile.get("name").getAsString();
-                String playerUuid = profile.get("id").getAsString();
-
-                // 6. 校验是否拥有游戏（可选）
-                boolean hasGame = checkOwnership(mcAccessToken);
-                if (!hasGame) {
-                    Log.w(TAG, "账号未拥有 Minecraft 所有权");
-                }
-
-                // 7. 保存账号
-                MinecraftAccount account = new MinecraftAccount();
-                account.name = playerName;
-                account.uuid = playerUuid;
-                account.accessToken = mcAccessToken;
-                account.msaRefreshToken = msToken.get("refresh_token").getAsString();
-                account.clientId = CLIENT_ID;
-                account.isMicrosoft = true;
-                accountManager.saveAccount(account);
-
-                // 8. 回调前端
-                JsonObject result = new JsonObject();
-                result.addProperty("name", playerName);
-                result.addProperty("uuid", playerUuid);
-                result.addProperty("accessToken", mcAccessToken);
-                result.addProperty("isMicrosoft", true);
-                notifySuccess(result);
-
-                Log.i(TAG, "登录成功: " + playerName + " (" + playerUuid + ")");
-
+                finishLogin(msToken);
             } catch (Exception e) {
                 Log.e(TAG, "登录完成失败", e);
                 notifyError(e.getMessage());
             }
         });
+    }
+
+    /** 微软 token → Xbox Live → XSTS → Minecraft → 保存账号 */
+    private void finishLogin(JsonObject msToken) throws Exception {
+        String msAccessToken = msToken.get("access_token").getAsString();
+
+        notifyProgress("正在连接 Xbox Live...");
+        JsonObject xboxResp = requestXboxAuth(msAccessToken);
+        JsonObject responseData = xboxResp.getAsJsonObject("ResponseData");
+        String xboxToken = responseData.get("Token").getAsString();
+        JsonArray xui = responseData.getAsJsonObject("DisplayClaims")
+                .getAsJsonArray("xui");
+        String uhs = xui.get(0).getAsJsonObject().get("uhs").getAsString();
+
+        notifyProgress("正在获取 Minecraft 令牌...");
+        JsonObject xstsResp = requestXstsAuth(xboxToken);
+        String xstsToken = xstsResp.getAsJsonObject("ResponseData")
+                .get("Token").getAsString();
+
+        String identityToken = "XBL3.0 x=" + uhs + ";" + xstsToken;
+        JsonObject mcResp = requestMcToken(identityToken);
+        String mcAccessToken = mcResp.get("access_token").getAsString();
+
+        notifyProgress("正在获取玩家信息...");
+        JsonObject profile = requestMcProfile(mcAccessToken);
+        String playerName = profile.get("name").getAsString();
+        String playerUuid = profile.get("id").getAsString();
+
+        boolean hasGame = checkOwnership(mcAccessToken);
+        if (!hasGame) {
+            Log.w(TAG, "账号未拥有 Minecraft 所有权");
+        }
+
+        MinecraftAccount account = new MinecraftAccount();
+        account.name = playerName;
+        account.uuid = playerUuid;
+        account.accessToken = mcAccessToken;
+        account.msaRefreshToken = msToken.get("refresh_token").getAsString();
+        account.clientId = CLIENT_ID;
+        account.isMicrosoft = true;
+        accountManager.saveAccount(account);
+
+        JsonObject result = new JsonObject();
+        result.addProperty("name", playerName);
+        result.addProperty("uuid", playerUuid);
+        result.addProperty("accessToken", mcAccessToken);
+        result.addProperty("isMicrosoft", true);
+        notifySuccess(result);
+
+        notifyProgress("登录成功：" + playerName);
+        Log.i(TAG, "登录成功: " + playerName + " (" + playerUuid + ")");
     }
 
     /**
@@ -331,6 +318,74 @@ public class AuthService {
         return new Gson().fromJson(resp, JsonObject.class);
     }
 
+    /** 请求设备码（无需注册回调地址） */
+    private JsonObject requestDeviceCode() throws Exception {
+        String body = "client_id=" + Uri.encode(CLIENT_ID)
+                + "&scope=" + Uri.encode(DEVICE_SCOPE)
+                + "&response_type=device_code";
+        JsonObject data = new Gson().fromJson(postForm(DEVICE_CODE, body), JsonObject.class);
+        if (data == null || !data.has("device_code")) {
+            throw new Exception(data != null && data.has("error_description")
+                    ? data.get("error_description").getAsString() : "无法获取登录代码");
+        }
+        return data;
+    }
+
+    /** 轮询设备码 token，直到用户完成授权 / 过期 */
+    private JsonObject pollDeviceToken(JsonObject device) throws Exception {
+        long expiresIn = device.has("expires_in") ? device.get("expires_in").getAsLong() : 900;
+        int interval = device.has("interval") ? device.get("interval").getAsInt() : 5;
+        long deadline = System.currentTimeMillis() + Math.min(expiresIn, 900) * 1000;
+        String deviceCode = device.get("device_code").getAsString();
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(Math.max(3, interval) * 1000L);
+            String body = "grant_type=" + Uri.encode("urn:ietf:params:oauth:grant-type:device_code")
+                    + "&client_id=" + Uri.encode(CLIENT_ID)
+                    + "&device_code=" + Uri.encode(deviceCode);
+            JsonObject data = new Gson().fromJson(postForm(DEVICE_TOKEN, body), JsonObject.class);
+            if (data == null) continue;
+            if (data.has("access_token")) return data;
+            String error = data.has("error") ? data.get("error").getAsString() : "";
+            if ("authorization_pending".equals(error)) continue;
+            if ("slow_down".equals(error)) {
+                interval += 5;
+                continue;
+            }
+            if ("expired_token".equals(error)) throw new Exception("登录代码已过期，请重试");
+            if ("authorization_declined".equals(error)) throw new Exception("登录被取消");
+            throw new Exception(data.has("error_description")
+                    ? data.get("error_description").getAsString() : ("登录失败: " + error));
+        }
+        throw new Exception("登录超时，请重试");
+    }
+
+    /** POST 表单并返回响应体（4xx 也返回 body，供设备码轮询解析错误码） */
+    private String postForm(String urlStr, String body) throws Exception {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setRequestMethod("POST");
+            conn.setDoOutput(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            try (DataOutputStream os = new DataOutputStream(conn.getOutputStream())) {
+                os.write(body.getBytes(StandardCharsets.UTF_8));
+            }
+            int code = conn.getResponseCode();
+            BufferedReader br = new BufferedReader(new InputStreamReader(
+                    code >= 400 ? conn.getErrorStream() : conn.getInputStream(),
+                    StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     /**
      * Xbox Live 认证。
      */
@@ -452,6 +507,7 @@ public class AuthService {
     }
 
     private void notifyError(String error) {
+        notifyProgress("登录失败：" + (error == null ? "未知错误" : error));
         new Handler(Looper.getMainLooper()).post(() -> {
             if (webView != null) {
                 webView.evaluateJavascript(
@@ -460,6 +516,16 @@ public class AuthService {
                         null);
             }
         });
+    }
+
+    /** 登录进度（设备码 / 链路阶段）推送到前端账户页 */
+    private void notifyProgress(String message) {
+        JsonObject evt = new JsonObject();
+        evt.addProperty("stage", "login");
+        evt.addProperty("message", message);
+        if (JsBridge.instance != null) {
+            JsBridge.instance.emit("launch:progress", evt);
+        }
     }
 
     // ==================== 数据模型 ====================

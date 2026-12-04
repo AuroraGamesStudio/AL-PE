@@ -26,9 +26,82 @@ export class MicrosoftAuthService {
 
   static SCOPE = 'XboxLive.signin offline_access'
 
+  /** Minecraft Launcher 的公开 clientId（设备码流程无需注册回调地址） */
+  static DEFAULT_CLIENT_ID = '00000000402b5328'
+  /** 老式设备码端点：公开 clientId 在 v2 端点会报 AADSTS700016，必须用 live.com 这套 */
+  static DEVICE_CODE_URL = 'https://login.live.com/oauth20_connect.srf'
+  static DEVICE_TOKEN_URL = 'https://login.live.com/oauth20_token.srf'
+  static DEVICE_SCOPE = 'service::user.auth.xboxlive.com::MBI_SSL'
+
   constructor(clientId, redirectUri = 'http://127.0.0.1:25565/callback') {
-    this.clientId = clientId
+    this.clientId = String(clientId || '').trim() || MicrosoftAuthService.DEFAULT_CLIENT_ID
     this.redirectUri = redirectUri
+  }
+
+  /**
+   * 设备码登录（推荐）：内置 Minecraft Launcher clientId，
+   * 用户在浏览器打开 microsoft.com/link 输入代码即可，无需配置 Azure 应用。
+   */
+  async loginWithDeviceCode(progressCallback = null, ct = null) {
+    progressCallback?.('正在请求登录代码...')
+    const device = await this.requestDeviceCode()
+    progressCallback?.(
+      `请在浏览器打开 ${device.verification_uri} 并输入代码：${device.user_code}`
+    )
+    await this.openBrowser(device.verification_uri || 'https://www.microsoft.com/link')
+    const msToken = await this.pollDeviceToken(device, ct)
+    return this.finishLogin(msToken, progressCallback)
+  }
+
+  async requestDeviceCode() {
+    const body = new URLSearchParams({
+      client_id: this.clientId,
+      scope: MicrosoftAuthService.DEVICE_SCOPE,
+      response_type: 'device_code'
+    }).toString()
+    const res = await fetch(this.DEVICE_CODE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+      signal: AbortSignal.timeout(15000)
+    })
+    const data = await res.json()
+    if (!res.ok || !data.device_code) {
+      throw new Error(data.error_description || '无法获取登录代码')
+    }
+    return data
+  }
+
+  /** 轮询设备码 token；处理 authorization_pending / slow_down */
+  async pollDeviceToken(device, ct = null) {
+    const deadline = Date.now() + Math.min(device.expires_in || 900, 900) * 1000
+    let interval = Math.max(3, device.interval || 5)
+    while (Date.now() < deadline) {
+      if (ct?.signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
+      await new Promise((resolve) => setTimeout(resolve, interval * 1000))
+      const body = new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+        client_id: this.clientId,
+        device_code: device.device_code
+      }).toString()
+      const res = await fetch(this.DEVICE_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+        signal: AbortSignal.timeout(15000)
+      })
+      const data = await res.json()
+      if (res.ok && data.access_token) return data
+      if (data.error === 'authorization_pending') continue
+      if (data.error === 'slow_down') {
+        interval += 5
+        continue
+      }
+      if (data.error === 'expired_token') throw new Error('登录代码已过期，请重试')
+      if (data.error === 'authorization_declined') throw new Error('登录被取消')
+      throw new Error(data.error_description || data.error || '登录失败')
+    }
+    throw new Error('登录超时，请重试')
   }
 
   /**
@@ -54,28 +127,29 @@ export class MicrosoftAuthService {
     // 4. 用授权码换微软 token
     progressCallback?.('正在获取令牌...')
     const msToken = await this.exchangeMsToken(authCode, codeVerifier, redirectUri)
+    return this.finishLogin(msToken, progressCallback)
+  }
 
-    // 5. Xbox Live 认证
+  /** 微软 token → Xbox Live → XSTS → Minecraft → 玩家信息 */
+  async finishLogin(msToken, progressCallback = null) {
     progressCallback?.('正在连接 Xbox Live...')
     const xboxResp = await this.requestXboxAuth(msToken.access_token)
     const xboxToken = xboxResp.ResponseData.Token
     const uhs = xboxResp.ResponseData.DisplayClaims.xui[0].uhs
 
-    // 6. XSTS 认证
     progressCallback?.('正在获取 Minecraft 令牌...')
     const xstsResp = await this.requestXstsAuth(xboxToken)
     const xstsToken = xstsResp.ResponseData.Token
 
-    // 7. Minecraft token
     const mcResp = await this.requestMcToken(
       `XBL3.0 x=${uhs};${xstsToken}`
     )
     const mcAccessToken = mcResp.access_token
 
-    // 8. 获取玩家信息
+    progressCallback?.('正在获取玩家信息...')
     const profile = await this.requestMcProfile(mcAccessToken)
 
-    // 9. 校验游戏所有权
+    progressCallback?.('正在校验游戏所有权...')
     const hasGame = await this.checkOwnership(mcAccessToken)
     if (!hasGame) {
       console.warn('[Auth] 账号未拥有 Minecraft 所有权')
