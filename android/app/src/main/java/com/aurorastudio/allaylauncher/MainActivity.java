@@ -191,6 +191,11 @@ public class MainActivity extends AppCompatActivity {
         settings.setLoadWithOverviewMode(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
+        // 关闭 Android 系统默认的焦点高亮（点击 WebView 时出现的蓝色描边框）
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webView.setDefaultFocusHighlightEnabled(false);
+        }
+
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {

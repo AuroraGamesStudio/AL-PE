@@ -279,6 +279,10 @@ public class GameActivity extends AppCompatActivity {
         view.setFocusable(true);
         view.setFocusableInTouchMode(true);
         view.setClickable(true);
+        // 关闭 Android 系统默认焦点高亮（点击控件时出现的蓝色描边框）
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            view.setDefaultFocusHighlightEnabled(false);
+        }
 
         view.setWebViewClient(new WebViewClient() {
             @Override

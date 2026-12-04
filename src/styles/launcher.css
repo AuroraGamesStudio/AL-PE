@@ -1142,6 +1142,16 @@ html.platform-android .window {
 html.platform-android .app-content {
   padding: 12px;
 }
+
+/* 去掉 Android WebView 点击按钮时的蓝色高亮与焦点框（触屏不显示焦点框，
+   键盘/手柄导航仍保留 :focus-visible 焦点提示） */
+html.platform-android,
+html.platform-android * {
+  -webkit-tap-highlight-color: transparent !important;
+}
+html.platform-android *:focus:not(:focus-visible) {
+  outline: none !important;
+}
 /* 窄屏（手机横屏约 700~900 CSS px）：启动页双栏收紧，避免内容被挤压 */
 @media (max-width: 900px) {
   html.platform-android .panel-launch {

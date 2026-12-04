@@ -1,40 +1,47 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T15:40:00Z",
+  "updatedAt": "2026-12-04T16:30:00Z",
   "latest": {
-    "version": "1.0.1.12",
-    "versionCode": 13,
+    "version": "1.0.1.13",
+    "versionCode": 14,
     "date": "2026-12-04",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.12",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.13",
     "notes": [
-      "修复电脑端主题在手机端不生效 / 显示错乱：Android 现在完整解析主题 yml",
-      "主题颜色、字体、背景图/视频、v2 装饰、按钮图标与自定义 CSS 在手机端全部生效",
-      "手机端自动隐藏桌面窗口标题栏与最小化/最大化/关闭按钮，收紧布局适配窄屏",
-      "13 个内置主题随 APK 提供，手机端首次使用自动补齐，与电脑端主题列表一致"
+      "移除 Android WebView 点击按钮时出现的蓝色高亮框与焦点描边",
+      "触屏点击不再留下焦点框，键盘/手柄导航仍保留焦点提示",
+      "启动器与游戏内控件层同步生效"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.12/AL-PE-1.0.1.12-x86_64.apk",
-          "size": 179315906,
-          "sha1": "1f04dbc00c321c010614c03300bd3cdb10ec6b5d"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.13/AL-PE-1.0.1.13-x86_64.apk",
+          "size": 179316014,
+          "sha1": "2e5e5a4000da246bae776f1b1f6ca8148062721e"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.12/AL-PE-1.0.1.12-arm64-v8a.apk",
-          "size": 180206779,
-          "sha1": "72aad696f228e7340a182a31d87b3972f63d82f3"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.13/AL-PE-1.0.1.13-arm64-v8a.apk",
+          "size": 180206887,
+          "sha1": "b2ea3d87ecc2d93f3cb12a0c9ad28b51d677f1c0"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.12/AL-PE-1.0.1.12-win-x64.exe",
-        "size": 161712643,
-        "sha1": "55e9988e5b0095b4f5bc58681171466b0d7e3148"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.13/AL-PE-1.0.1.13-win-x64.exe",
+        "size": 161712665,
+        "sha1": "6bf87a3d61f47afab6c0d57330b194dc7cb006c0"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.13",
+      "versionCode": 14,
+      "date": "2026-12-04",
+      "notes": [
+        "移除 Android WebView 点击按钮的蓝色高亮框与焦点描边"
+      ]
+    },
     {
       "version": "1.0.1.12",
       "versionCode": 13,
@@ -71,23 +78,6 @@
       "notes": [
         "修复设备码登录卡在“正在请求登录代码”",
         "重试登录立即取消上一次轮询并重新出码"
-      ]
-    },
-    {
-      "version": "1.0.1.8",
-      "versionCode": 9,
-      "date": "2026-12-04",
-      "notes": [
-        "设备码自动复制到剪贴板"
-      ]
-    },
-    {
-      "version": "1.0.1.7",
-      "versionCode": 8,
-      "date": "2026-12-04",
-      "notes": [
-        "正版登录改为设备码流程（内置 Minecraft Launcher clientId）",
-        "修复账户页登录立即失败/回调缺失"
       ]
     }
   ]
