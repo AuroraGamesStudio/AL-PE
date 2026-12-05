@@ -644,21 +644,17 @@ onMounted(async () => {
       }
     })
   }
-  // 面板被缓存：切回时游戏可能仍在后台运行，同步按钮状态
-  if (isAndroid) {
-    syncGameRunning()
-    checkLastExit()
-  }
+  // 面板被缓存：切回时游戏可能仍在后台运行，同步按钮状态（电脑端含残留进程检测）
+  syncGameRunning()
+  if (isAndroid) checkLastExit()
   // 运行时长计时器
   clockTimer = setInterval(() => { nowTs.value = Date.now() }, 1000)
 })
 onActivated(() => {
   // 面板被 keep-alive 缓存，切回启动页时刷新已安装版本列表
   refresh()
-  if (isAndroid) {
-    syncGameRunning()
-    checkLastExit()
-  }
+  syncGameRunning()
+  if (isAndroid) checkLastExit()
 })
 onBeforeUnmount(() => {
   clearTimeout(resetTimer)

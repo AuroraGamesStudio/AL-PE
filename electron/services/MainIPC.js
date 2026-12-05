@@ -1,5 +1,6 @@
 import path from 'path'
 import fs from 'fs'
+import { spawn } from 'child_process'
 import { BrowserWindow, shell, app } from 'electron'
 import LauncherSettings from './LauncherSettings.js'
 import { GamePaths } from './GamePaths.js'
@@ -187,6 +188,64 @@ export class MainIPC {
     } catch {
       /* 窗口可能已销毁 */
     }
+  }
+
+  /**
+   * 查找未托管的 Minecraft Java 进程（launcher 重启后仍残留的游戏）。
+   * 注意：Windows PowerShell 5.1 的 Get-Process 没有 CommandLine 属性，
+   * 必须用 Get-CimInstance Win32_Process 才能拿到完整命令行。
+   * 结果缓存 3 秒，避免「结束运行 / 返回游戏 / 残留检测」反复启动 PowerShell。
+   */
+  static async _findOrphanProcesses() {
+    if (process.platform !== 'win32') return []
+    const cached = this._orphanCache
+    if (cached && Date.now() - cached.at < 3000) return cached.list
+    const list = await new Promise((resolve) => {
+      let out = ''
+      let done = false
+      const finish = (result) => {
+        if (!done) {
+          done = true
+          resolve(result)
+        }
+      }
+      try {
+        const child = spawn(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            '$ErrorActionPreference = "SilentlyContinue"; Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq "java.exe" -or $_.Name -eq "javaw.exe") -and $_.CommandLine -like "*minecraft*" } | Select-Object @{n="Id";e={$_.ProcessId}}, CommandLine | ConvertTo-Json -Compress'
+          ],
+          { windowsHide: true, encoding: 'utf8' }
+        )
+        child.stdout.on('data', (c) => { out += c.toString() })
+        child.on('error', () => finish([]))
+        child.on('close', () => {
+          try {
+            const items = JSON.parse(out || '[]')
+            // 只有一个进程时 ConvertTo-Json 输出单个对象而不是数组
+            const arr = Array.isArray(items) ? items : (items ? [items] : [])
+            finish(
+              arr
+                .filter((p) => p && p.Id)
+                .map((p) => ({ pid: Number(p.Id), command: String(p.CommandLine || '') }))
+            )
+          } catch {
+            finish([])
+          }
+        })
+        setTimeout(() => {
+          try { child.kill() } catch { /* ignore */ }
+          finish([])
+        }, 5000)
+      } catch {
+        finish([])
+      }
+    })
+    this._orphanCache = { at: Date.now(), list }
+    return list
   }
 
   static setupHandlers(ipcMain) {
@@ -1482,12 +1541,12 @@ export class MainIPC {
         }
         let out = ''
         try {
-          const child = require('child_process').spawn(
+          const child = spawn(
             'powershell.exe',
             [
               '-NoProfile', '-NonInteractive',
               '-Command',
-              'Get-Process -Name java -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like \'*minecraft*\' } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; [PSCustomObject]@{ Id = $_.Id } } | ConvertTo-Json -Compress'
+              '$ErrorActionPreference = "SilentlyContinue"; Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq "java.exe" -or $_.Name -eq "javaw.exe") -and $_.CommandLine -like "*minecraft*" } | ForEach-Object { $procId = $_.ProcessId; Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue; [PSCustomObject]@{ Id = $procId } } | ConvertTo-Json -Compress'
             ],
             { windowsHide: true, encoding: 'utf8' }
           )
@@ -1522,13 +1581,21 @@ export class MainIPC {
 
     ipcMain.handle('launch:is-running', async () => {
       const service = this.activeLaunchService
-      const running = !!service && typeof service.isRunning === 'function' && service.isRunning()
-      return { running }
+      if (service && typeof service.isRunning === 'function' && service.isRunning()) {
+        return { running: true, pid: typeof service.getPid === 'function' ? service.getPid() : null }
+      }
+      // launcher 重启后 activeLaunchService 为空，用残留进程检测兜底
+      const orphans = await MainIPC._findOrphanProcesses()
+      return { running: orphans.length > 0, pid: orphans[0]?.pid ?? null, orphan: orphans.length > 0 }
     })
 
-    /* ================= 检测残留游戏进程（launcher 重启后查找未管理的 Java 实例）================= */
-    ipcMain.handle('launch:find-orphan', async () => {
-      if (process.platform !== 'win32') return { orphans: [] }
+    /* ================= 返回游戏（把游戏窗口切回前台） ================= */
+    ipcMain.handle('launch:resume', async () => {
+      if (process.platform !== 'win32') {
+        return { success: false, message: '当前平台不支持返回游戏' }
+      }
+      const service = this.activeLaunchService
+      const pid = service && typeof service.getPid === 'function' ? service.getPid() : null
       return await new Promise((resolve) => {
         let out = ''
         let done = false
@@ -1538,40 +1605,44 @@ export class MainIPC {
             resolve(result)
           }
         }
+        const script = [
+          '$ErrorActionPreference = "SilentlyContinue"',
+          `$targetId = ${pid || 0}`,
+          '$target = Get-Process -Id $targetId',
+          'if (-not $target -or $target.MainWindowHandle -eq 0) { $target = Get-Process -Name java,javaw | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }',
+          'if (-not $target -or $target.MainWindowHandle -eq 0) { Write-Output "no-window"; exit 0 }',
+          '$wshell = New-Object -ComObject WScript.Shell',
+          'try { $ok = $wshell.AppActivate($target.Id) } catch { $ok = $false }',
+          'if (-not $ok) { Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public class AllayFocus { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }\'; [AllayFocus]::ShowWindow($target.MainWindowHandle, 9) | Out-Null; $ok = [AllayFocus]::SetForegroundWindow($target.MainWindowHandle) }',
+          'if ($ok) { Write-Output "ok" } else { Write-Output "failed" }'
+        ].join('; ')
         try {
-          const child = require('child_process').spawn(
+          const child = spawn(
             'powershell.exe',
-            [
-              '-NoProfile',
-              '-NonInteractive',
-              '-Command',
-              'Get-Process -Name java -ErrorAction SilentlyContinue | Select-Object -Property Id,CommandLine | ConvertTo-Json -Compress'
-            ],
+            ['-NoProfile', '-NonInteractive', '-Command', script],
             { windowsHide: true, encoding: 'utf8' }
           )
           child.stdout.on('data', (c) => { out += c.toString() })
-          child.on('error', () => finish({ orphans: [] }))
+          child.on('error', () => finish({ success: false, message: '返回游戏失败' }))
           child.on('close', () => {
-            try {
-              const items = JSON.parse(out || '[]')
-              const orphans = Array.isArray(items)
-                ? items
-                    .filter((p) => p?.CommandLine && p.CommandLine.toLowerCase().includes('minecraft'))
-                    .map((p) => ({ pid: Number(p.Id), command: p.CommandLine }))
-                : []
-              finish({ orphans })
-            } catch {
-              finish({ orphans: [] })
-            }
+            const state = String(out).trim()
+            if (state.includes('ok')) finish({ success: true })
+            else if (state.includes('no-window')) finish({ success: false, message: '未找到游戏窗口，游戏可能已退出' })
+            else finish({ success: false, message: '无法切换到游戏窗口' })
           })
           setTimeout(() => {
             try { child.kill() } catch { /* ignore */ }
-            finish({ orphans: [] })
+            finish({ success: false, message: '返回游戏超时' })
           }, 5000)
         } catch {
-          finish({ orphans: [] })
+          finish({ success: false, message: '返回游戏失败' })
         }
       })
+    })
+
+    /* ================= 检测残留游戏进程（launcher 重启后查找未管理的 Java 实例）================= */
+    ipcMain.handle('launch:find-orphan', async () => {
+      return { orphans: await MainIPC._findOrphanProcesses() }
     })
 
     /* ================= Dialogs ================= */

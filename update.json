@@ -1,40 +1,50 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-04T14:10:00Z",
+  "updatedAt": "2026-12-05T01:15:00Z",
   "latest": {
-    "version": "1.0.1.14",
-    "versionCode": 15,
-    "date": "2026-12-04",
+    "version": "1.0.1.15",
+    "versionCode": 16,
+    "date": "2026-12-05",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.14",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.15",
     "notes": [
-      "修复生产构建中样式变量失效：明亮主题侧边栏发黑、悬浮按钮透明",
-      "修复 Android 设置页游戏目录为空且可编辑，改为只读显示真实目录",
-      "Android 端隐藏无效的 Java 路径与 Microsoft Client ID 设置项",
-      "内置主题内容变化时随版本自动更新（电脑端与手机端一致）"
+      "电脑端「返回游戏」可用：把运行中的游戏窗口切回前台",
+      "修复电脑端残留游戏检测失效（兼容 Windows PowerShell 5.1）",
+      "启动器重启后仍能识别后台游戏，显示运行卡片并可结束运行",
+      "修复单个残留进程时检测结果为空的问题"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.14/AL-PE-1.0.1.14-x86_64.apk",
-          "size": 179316302,
-          "sha1": "17caa9233abd25cc9e94f753914bffca8beb7e6e"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.15/AL-PE-1.0.1.15-x86_64.apk",
+          "size": 179316298,
+          "sha1": "eca0692d801bc4706242c49aff8dfae2eb69e4d0"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.14/AL-PE-1.0.1.14-arm64-v8a.apk",
-          "size": 180207179,
-          "sha1": "69a7473b86c5031493a7c93735fc0126cc1190d8"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.15/AL-PE-1.0.1.15-arm64-v8a.apk",
+          "size": 180207171,
+          "sha1": "8ea41687c425153fa89e9e9e602b2e20a9bc1d5b"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.14/AL-PE-1.0.1.14-win-x64.exe",
-        "size": 161712816,
-        "sha1": "f6eebc3b19638c054f8ef335e4aa6424fb2c63cf"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.15/AL-PE-1.0.1.15-win-x64.exe",
+        "size": 161712971,
+        "sha1": "81c963afd845fed9bec4b63eca4b8f501131ffb2"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.15",
+      "versionCode": 16,
+      "date": "2026-12-05",
+      "notes": [
+        "电脑端「返回游戏」把游戏窗口切回前台",
+        "修复残留游戏检测（Windows PowerShell 5.1 兼容）",
+        "启动器重启后仍可识别后台游戏并结束运行"
+      ]
+    },
     {
       "version": "1.0.1.14",
       "versionCode": 15,

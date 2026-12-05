@@ -299,6 +299,12 @@ export class LaunchService {
     return !!proc && proc.exitCode === null && proc.signalCode === null
   }
 
+  /** 当前游戏进程 pid（未运行时为 null） */
+  getPid() {
+    const proc = this._currentProcess
+    return proc && proc.exitCode === null && proc.signalCode === null ? proc.pid : null
+  }
+
   /**
    * 强制结束游戏进程（Windows 下连同子进程一起结束）
    */

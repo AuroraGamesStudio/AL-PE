@@ -223,6 +223,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   // 强制结束正在运行的 Minecraft 进程
   stopGame: () => invoke('launch:stop'),
+  // 把仍在运行的游戏窗口切回前台（电脑端“返回游戏”）
+  resumeGame: () => invoke('launch:resume'),
   // 取消当前正在进行的启动流程（安装 / Java 检查等阶段）
   cancelGame: () => invoke('launch:cancel'),
   isGameRunning: () => invoke('launch:is-running'),
