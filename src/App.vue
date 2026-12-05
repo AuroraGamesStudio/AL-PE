@@ -678,8 +678,17 @@ async function stopGame() {
 
 function toFileUrl(p) {
   if (!p) return ''
-  if (/^(https?|file):/i.test(p)) return p
-  return 'file:///' + String(p).replace(/\\/g, '/')
+  let s = String(p)
+  if (/^(https?|data|blob|alpe):/i.test(s)) return s
+  // 安卓 WebView 仍是 file:// 页面，本地媒体直接用 file://
+  if (window.__PLATFORM === 'android') {
+    return /^file:/i.test(s) ? s : 'file:///' + s.replace(/\\/g, '/')
+  }
+  // 桌面端经 alpe:// 自定义协议读取（该协议响应带 COOP/COEP，
+  // 让内嵌的世界探索 3D 能拿到 SharedArrayBuffer）
+  s = s.replace(/^file:\/{2,3}/i, '')
+  const encoded = s.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/')
+  return 'alpe://file/' + encoded
 }
 </script>
 

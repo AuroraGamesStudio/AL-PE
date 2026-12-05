@@ -1,18 +1,19 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T03:25:00Z",
+  "updatedAt": "2026-12-05T11:43:26Z",
   "latest": {
-    "version": "1.0.1.16",
-    "versionCode": 17,
+    "version": "1.0.1.17",
+    "versionCode": 18,
     "date": "2026-12-05",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.16",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.17",
     "notes": [
-      "实验室新增「世界探索」：内置 3D 种子地图，可查看群系、结构与矿脉（在线，cubiomes 驱动）",
-      "修复渐变文字「输出格式」栏错乱：窄窗口/手机端不再被挤成一条",
-      "渐变文字左右栏在窄屏自动上下堆叠，适配器按钮铺满网格且文字不重叠",
-      "禁止移动端字体自动放大，避免小字号文字挤压重叠"
+      "修复「3D 世界探索」内嵌页无法进入 3D：启动器改用 alpe:// 自定义协议加载并开启跨源隔离（COOP/COEP），内嵌的 wkd.gg 页面现在能拿到 SharedArrayBuffer 并加载 3D 地形",
+      "修复世界探索加载遮罩误报“超时”挡住页面的问题，改为按子框架真实状态判断是否加载失败",
+      "「3D 投影工坊」渲染层改用开源 three.js（MIT）：实例化体素 + 实时光照 + 抗锯齿，支持等距/透视、切片与网格，three.js 按需懒加载不拖慢启动",
+      "本地皮肤 / 背景图 / 背景视频改走 alpe://file/ 协议，视频支持拖动进度",
+      "手机端内嵌页面无法启用跨源隔离，世界探索页新增「3D 请用浏览器打开」的说明"
     ],
     "downloads": {
       "android": {
@@ -28,13 +29,25 @@
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.16/AL-PE-1.0.1.16-win-x64.exe",
-        "size": 161713898,
-        "sha1": "377979f6c8593af8dd6dac3c8cf0f3932a3a273f"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.17/AL-PE-1.0.1.17-win-x64.exe",
+        "size": 164730653,
+        "sha1": "8b20990708d3b63bddc0256e0e0507e73cc9c62e"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.17",
+      "versionCode": 18,
+      "date": "2026-12-05",
+      "notes": [
+        "修复「3D 世界探索」内嵌页无法进入 3D：启动器改用 alpe:// 自定义协议加载并开启跨源隔离（COOP/COEP），内嵌的 wkd.gg 页面现在能拿到 SharedArrayBuffer 并加载 3D 地形",
+        "修复世界探索加载遮罩误报“超时”挡住页面的问题，改为按子框架真实状态判断是否加载失败",
+        "「3D 投影工坊」渲染层改用开源 three.js（MIT）：实例化体素 + 实时光照 + 抗锯齿，支持等距/透视、切片与网格，three.js 按需懒加载不拖慢启动",
+        "本地皮肤 / 背景图 / 背景视频改走 alpe://file/ 协议，视频支持拖动进度",
+        "手机端内嵌页面无法启用跨源隔离，世界探索页新增「3D 请用浏览器打开」的说明"
+      ]
+    },
     {
       "version": "1.0.1.16",
       "versionCode": 17,

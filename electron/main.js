@@ -1,6 +1,162 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, session } = require('electron')
 const path = require('path')
 const fs = require('fs')
+const { Readable } = require('stream')
+
+/* ---------------- 应用资源协议（alpe://） ----------------
+ * 用 file:// 加载页面时浏览器不会为文档附加 COOP/COEP 响应头，
+ * 导致内嵌的第三方页面（如 WKD 世界探索的 3D 地形）无法进入
+ * crossOriginIsolated 状态，SharedArrayBuffer 不可用。
+ * 这里用自定义的 standard + secure 协议提供 dist 静态资源，
+ * 并在响应头里带上 COOP/COEP，让整个启动器（含 iframe）处于
+ * 跨源隔离状态；本地皮肤 / 背景文件同样走该协议读取。
+ */
+const APP_SCHEME = 'alpe'
+const APP_HOST = 'app'
+const LOCAL_HOST = 'file'
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: APP_SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true
+    }
+  }
+])
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.wasm': 'application/wasm',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm'
+}
+
+function mimeOf(file) {
+  return MIME_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream'
+}
+
+// 所有响应都带跨源隔离头：文档需要它，其他资源带上也无副作用
+const ISOLATION_HEADERS = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'credentialless',
+  'Cache-Control': 'no-cache'
+}
+
+async function respondWithFile(file, request) {
+  let stat
+  try {
+    stat = await fs.promises.stat(file)
+  } catch {
+    return new Response('Not Found', { status: 404 })
+  }
+  if (!stat.isFile()) return new Response('Not Found', { status: 404 })
+
+  const headers = {
+    ...ISOLATION_HEADERS,
+    'Content-Type': mimeOf(file),
+    'Accept-Ranges': 'bytes'
+  }
+
+  // 音视频依赖 Range 请求才能拖动进度
+  const range = request && request.headers ? request.headers.get('range') : null
+  const match = range ? /^bytes=(\d*)-(\d*)$/.exec(String(range).trim()) : null
+  if (match) {
+    let start = match[1] === '' ? null : Number(match[1])
+    let end = match[2] === '' ? null : Number(match[2])
+    if (start === null && end !== null) {
+      start = Math.max(0, stat.size - end)
+      end = stat.size - 1
+    }
+    if (start !== null && end === null) end = stat.size - 1
+    if (start === null) start = 0
+    if (end >= stat.size) end = stat.size - 1
+    if (start > end || start >= stat.size) {
+      return new Response('', {
+        status: 416,
+        headers: { ...ISOLATION_HEADERS, 'Content-Range': `bytes */${stat.size}` }
+      })
+    }
+    headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`
+    headers['Content-Length'] = String(end - start + 1)
+    return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), {
+      status: 206,
+      headers
+    })
+  }
+
+  headers['Content-Length'] = String(stat.size)
+  return new Response(Readable.toWeb(fs.createReadStream(file)), { status: 200, headers })
+}
+
+function registerAppProtocol() {
+  const distRoot = path.join(__dirname, '../dist')
+  protocol.handle(APP_SCHEME, async (request) => {
+    try {
+      const u = new URL(request.url)
+      // alpe://file/<本地绝对路径>：皮肤、背景图 / 视频 / 音乐
+      if (u.host === LOCAL_HOST) {
+        const local = decodeURIComponent(u.pathname.replace(/^\//, ''))
+        return await respondWithFile(local, request)
+      }
+      // alpe://app/<dist 内资源>
+      const rel = decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)
+      const target = path.normalize(path.join(distRoot, rel))
+      if (!target.startsWith(path.normalize(distRoot))) {
+        return new Response('Forbidden', { status: 403 })
+      }
+      return await respondWithFile(target, request)
+    } catch (e) {
+      console.error('[Allay Launcher] 资源加载失败：', e)
+      return new Response('Internal Error', { status: 500 })
+    }
+  })
+}
+
+/* ---------------- 内嵌第三方页面的嵌入许可 ----------------
+ * 启动器自身处于跨源隔离（COEP）状态，跨源 iframe 文档默认会被
+ * 当作 same-origin 处理并因此被拦截（ERR_BLOCKED_BY_RESPONSE）。
+ * 这里只给真正的内嵌站点补上 Cross-Origin-Resource-Policy，
+ * 不修改其余远程响应，避免影响皮肤 / 头像等资源加载。
+ */
+const EMBEDDABLE_HOSTS = ['wkd.gg']
+
+function enableEmbeddedFrames() {
+  const filter = { urls: EMBEDDABLE_HOSTS.flatMap((host) => [`*://${host}/*`, `*://*.${host}/*`]) }
+  session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
+    const headers = { ...(details.responseHeaders || {}) }
+    for (const key of Object.keys(headers)) {
+      if (key.toLowerCase() === 'cross-origin-resource-policy') delete headers[key]
+    }
+    headers['Cross-Origin-Resource-Policy'] = ['cross-origin']
+    callback({ responseHeaders: headers })
+  })
+}
 
 let mainWindow = null
 let splashWindow = null
@@ -92,7 +248,7 @@ function createMainWindow() {
     }
   })
 
-  mainWindow.loadFile(path.join(__dirname, '../dist/index.html'))
+  mainWindow.loadURL(`${APP_SCHEME}://${APP_HOST}/index.html`)
 
   mainWindow.once('ready-to-show', revealMainWindow)
 
@@ -128,6 +284,27 @@ function createMainWindow() {
     mainWindow.webContents.openDevTools()
   }
 }
+
+/* ---------------- 内嵌页面加载状态（世界探索） ----------------
+ * iframe 是跨源的，渲染进程读不到它的 DOM；WKD 页面本身又很大，
+ * load 事件可能几十秒都不触发。这里把子框架的真实 URL 交给前端判断，
+ * 用于区分“还在加载”和“被网络拦截 / 加载失败”。
+ */
+ipcMain.handle('lab:embedded-frames', (event) => {
+  try {
+    const urls = []
+    const walk = (frame) => {
+      for (const child of frame.frames || []) {
+        urls.push(child.url)
+        walk(child)
+      }
+    }
+    walk(event.sender.mainFrame)
+    return urls
+  } catch {
+    return []
+  }
+})
 
 /* ---------------- 窗口控制 ---------------- */
 ipcMain.on('window:minimize', () => {
@@ -380,6 +557,18 @@ function registerFallbackHandlers() {
 
 /* ---------------- 应用启动 ---------------- */
 app.whenReady().then(async () => {
+  try {
+    registerAppProtocol()
+  } catch (e) {
+    console.error('[Allay Launcher] 资源协议注册失败：', e)
+  }
+
+  try {
+    enableEmbeddedFrames()
+  } catch (e) {
+    console.error('[Allay Launcher] 内嵌页面许可注册失败：', e)
+  }
+
   try {
     createSplashWindow()
   } catch (e) {

@@ -141,6 +141,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 打开实验室产物目录
   openLabFolder: (kind) => invoke('lab:open-folder', kind),
 
+  // 世界探索等内嵌页面的子框架 URL（跨源无法从渲染进程直接读取）
+  embeddedFrames: () => invoke('lab:embedded-frames'),
+
   /* ---------------- 陶瓦一键联机 ---------------- */
   terracottaGetState: () => invoke('terracotta:get-state'),
   terracottaPlatform: () => invoke('terracotta:platform'),

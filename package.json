@@ -1,6 +1,6 @@
 {
   "name": "allay-launcher",
-  "version": "1.0.1-16",
+  "version": "1.0.1-17",
   "description": "Allay Launcher（悦灵启动器）- 一个我的世界启动器",
   "main": "electron/main.js",
   "author": "AuroraStudio",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "skin3d": "^0.2.0",
+    "three": "^0.180.0",
     "vue": "^3.5.43",
     "winuionweb": "^0.1.0"
   },

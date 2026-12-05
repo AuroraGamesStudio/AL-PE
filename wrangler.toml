@@ -1,0 +1,18 @@
+# Cloudflare Workers + D1 + KV 配置
+
+name = "allay"
+main = "worker/index.js"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# D1 数据库绑定（用户、作品元数据）
+[[d1_databases]]
+binding      = "DB"
+database_name = "skinlib-db"
+database_id   = "9e110e43-9c5e-4a4e-a65f-f21ef2d7b5fd"
+migrations_dir = "worker/migrations"
+
+# KV 绑定（图片 + 付款码二进制存储）
+[[kv_namespaces]]
+binding = "SKIN_KV"
+id      = "fa2ebb028cf3466b945921ab4a1cf95d"

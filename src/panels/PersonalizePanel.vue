@@ -384,8 +384,14 @@ async function openFolder() {
 
 function toFileUrl(p) {
   if (!p) return ''
-  if (/^(https?|file):/i.test(p)) return p
-  return 'file:///' + String(p).replace(/\\/g, '/')
+  let s = String(p)
+  if (/^(https?|data|blob|alpe):/i.test(s)) return s
+  if (window.__PLATFORM === 'android') {
+    return /^file:/i.test(s) ? s : 'file:///' + s.replace(/\\/g, '/')
+  }
+  s = s.replace(/^file:\/{2,3}/i, '')
+  const encoded = s.replace(/\\/g, '/').split('/').map(encodeURIComponent).join('/')
+  return 'alpe://file/' + encoded
 }
 
 function baseName(p) {

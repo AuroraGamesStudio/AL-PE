@@ -135,7 +135,7 @@
  * 功能对标 Axolotl Launcher 的 schematic-preview：
  *  - 打开 .litematic / .schematic / .schem / .nbt 投影文件并三维预览
  *  - 主进程 SchematicReader 负责解压 / 解析 NBT / 归一化体素（零依赖）
- *  - canvas 2D 手写等距 / 透视投影 + 按面光照，不依赖 three.js
+ *  - 渲染层使用开源 three.js（MIT）：InstancedMesh 体素 + 实时光照 + 抗锯齿
  *  - 鼠标拖拽旋转（yaw/pitch）、滚轮缩放、右键拖拽平移
  *  - 分层浏览（按 Y 层切片 + 层高滑块）
  *  - 侧栏展示文件信息与方块组成统计
@@ -183,14 +183,21 @@ function shortName(block) {
   return String(block || '').replace(/^minecraft:/, '')
 }
 
-/* ---------- 画布基础设施 ---------- */
+/* ---------- 3D 渲染基础设施（three.js） ---------- */
 const wrapEl = ref(null)
 const canvasEl = ref(null)
-let ctx = null
+let renderer = null
+let scene = null
+let camera = null
+let cameraPersp = null
+let cameraOrtho = null
+let voxelMesh = null
+let gridHelper = null
 let ro = null
 let viewW = 1
 let viewH = 1
-let dpr = 1
+let sceneReady = false
+let glFailed = false
 
 const theme = reactive({
   surface: '18, 20, 26',
@@ -223,51 +230,8 @@ function scheduleRender() {
   })
 }
 
-/* ---------- 颜色工具 ---------- */
-const shadeCache = new Map()
-function parseHex(hex) {
-  let h = String(hex || '').replace('#', '').trim()
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
-  const n = parseInt(h, 16)
-  if (Number.isNaN(n)) return [138, 143, 152]
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-}
-// 按亮度系数 k 对十六进制颜色做明暗处理（带缓存，量化到 1/40 桶）
-function shade(hex, k) {
-  const q = Math.round(k * 40) / 40
-  const key = hex + '|' + q
-  let out = shadeCache.get(key)
-  if (out) return out
-  const rgb = parseHex(hex)
-  const r = Math.max(0, Math.min(255, Math.round(rgb[0] * q)))
-  const g = Math.max(0, Math.min(255, Math.round(rgb[1] * q)))
-  const b = Math.max(0, Math.min(255, Math.round(rgb[2] * q)))
-  out = `rgb(${r},${g},${b})`
-  if (shadeCache.size > 4000) shadeCache.clear()
-  shadeCache.set(key, out)
-  return out
-}
-
-/* ---------- 立方体面定义（中心为体素坐标，边长 1） ----------
- * n：面法线（用于背面剔除与光照）
- * c：面四角相对中心的偏移，顺序构成不自交四边形
- */
-const CUBE_FACES = [
-  { n: [1, 0, 0], c: [[0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [0.5, 0.5, 0.5], [0.5, -0.5, 0.5]] },
-  { n: [-1, 0, 0], c: [[-0.5, -0.5, -0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [-0.5, 0.5, -0.5]] },
-  { n: [0, 1, 0], c: [[-0.5, 0.5, -0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5]] },
-  { n: [0, -1, 0], c: [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [-0.5, -0.5, 0.5]] },
-  { n: [0, 0, 1], c: [[-0.5, -0.5, 0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [-0.5, 0.5, 0.5]] },
-  { n: [0, 0, -1], c: [[-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [0.5, 0.5, -0.5], [0.5, -0.5, -0.5]] }
-]
-// 视空间光照方向（已归一化）
-const LIGHT = (() => {
-  const v = [-0.35, 0.82, 0.45]
-  const len = Math.hypot(v[0], v[1], v[2])
-  return [v[0] / len, v[1] / len, v[2] / len]
-})()
-
-const MAX_RENDER_VOXELS = 20000 // 超过则退化为仅绘制顶面
+/* ---------- 渲染上限 ---------- */
+const MAX_INSTANCES = 400000 // 单次实例化绘制的体素上限
 
 /* ---------- 由读取结果构建体素模型 ---------- */
 function buildModel() {
@@ -334,140 +298,210 @@ function buildModel() {
   capFlag.value = false
 }
 
-/* ---------- 主绘制（手写 3D 投影） ---------- */
-function render() {
-  if (!ctx || !canvasEl.value) return
-  const el = canvasEl.value
-  const cssW = el.clientWidth || 1
-  const cssH = el.clientHeight || 1
-  viewW = cssW
-  viewH = cssH
-  dpr = Math.min(2, window.devicePixelRatio || 1)
-  const bw = Math.round(cssW * dpr)
-  const bh = Math.round(cssH * dpr)
-  if (el.width !== bw || el.height !== bh) {
-    el.width = bw
-    el.height = bh
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.fillStyle = rgba(theme.surface, 1)
-  ctx.fillRect(0, 0, viewW, viewH)
+/* ---------- three.js 场景 ----------
+ * three.js 只在打开投影工坊时按需加载，避免拖慢启动器冷启动。
+ */
+let THREE = null
+let boxGeometry = null
 
+async function initThree() {
+  const canvas = canvasEl.value
+  if (!canvas || renderer) return
+  try {
+    THREE = await import('three')
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  } catch (e) {
+    glFailed = true
+    flash(tt('lab.schem.failed'))
+    return
+  }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+
+  boxGeometry = new THREE.BoxGeometry(1, 1, 1)
+  viewDir = new THREE.Vector3()
+  viewRight = new THREE.Vector3()
+  viewUp = new THREE.Vector3()
+  camTarget = new THREE.Vector3()
+  WORLD_UP = new THREE.Vector3(0, 1, 0)
+
+  scene = new THREE.Scene()
+  scene.background = new THREE.Color(`rgb(${theme.surface})`)
+
+  cameraPersp = new THREE.PerspectiveCamera(45, 1, 0.1, 6000)
+  cameraOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 6000)
+  camera = cameraOrtho
+
+  // 环境光 + 半球光保证暗面不死黑，两盏平行光塑造方块明暗
+  scene.add(new THREE.AmbientLight(0xffffff, 0.6))
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2f3a, 0.45))
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.25)
+  keyLight.position.set(0.55, 1, 0.4)
+  scene.add(keyLight)
+
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.4)
+  fillLight.position.set(-0.7, 0.35, -0.6)
+  scene.add(fillLight)
+
+  sceneReady = true
+
+  // three.js 加载完成前若已打开文件，这里补建网格
+  rebuildVoxelMesh()
+  scheduleRender()
+}
+
+function disposeVoxelMesh() {
+  if (!voxelMesh) return
+  scene.remove(voxelMesh)
+  voxelMesh.material.dispose()
+  voxelMesh = null
+}
+
+function disposeGrid() {
+  if (!gridHelper) return
+  scene.remove(gridHelper)
+  gridHelper.geometry.dispose()
+  gridHelper.material.dispose()
+  gridHelper = null
+}
+
+// 按当前模型 / 切片重建实例化体素
+function rebuildVoxelMesh() {
+  if (!sceneReady) return
+  disposeVoxelMesh()
+  disposeGrid()
   const m = model.value
-  if (!m || !m.voxels.length) return
-
-  // 旋转参数
-  const cy = Math.cos(yaw.value)
-  const sy = Math.sin(yaw.value)
-  const cp = Math.cos(pitch.value)
-  const sp = Math.sin(pitch.value)
-
-  // 绕 Y 轴 yaw、再绕 X 轴 pitch
-  function rotP(x, y, z) {
-    const x1 = x * cy + z * sy
-    const z1 = -x * sy + z * cy
-    const y2 = y * cp - z1 * sp
-    const z2 = y * sp + z1 * cp
-    return [x1, y2, z2]
+  if (!m || !m.voxels.length) {
+    capFlag.value = false
+    return
   }
 
-  const cxModel = (m.width - 1) / 2
-  const cyModel = (m.height - 1) / 2
-  const czModel = (m.depth - 1) / 2
-  const modelSize = Math.max(1, m.width, m.height, m.depth)
-  const camDist = modelSize * 2.6 + 8
-  const fit = Math.min(viewW, viewH) / (modelSize * 1.85)
-  const unit = Math.max(0.4, fit * zoom.value)
-
-  // 投影：中心化模型坐标 -> 屏幕坐标
-  function toScreen(rx, ry, rz) {
-    let sx = rx
-    let syy = ry
-    if (projection.value === 'perspective') {
-      const denom = camDist - rz
-      const f = camDist / (denom > 0.01 ? denom : 0.01)
-      sx *= f
-      syy *= f
-    }
-    return { x: viewW / 2 + sx * unit + pan.x, y: viewH / 2 - syy * unit + pan.y }
-  }
-
-  // 选取待绘制体素：切片模式只看单层（按 Y），否则只画表面
-  let list
-  if (sliceMode.value) {
-    list = m.voxels.filter((v) => v.y === sliceY.value)
-  } else {
-    list = m.voxels.filter((v) => v.surface)
-  }
-
-  // 性能保护：体素过多时退化为仅顶面
-  let topOnly = false
-  if (list.length > MAX_RENDER_VOXELS) {
-    topOnly = true
+  // 切片模式只看单层（按 Y），否则只画表面方块
+  let list = sliceMode.value
+    ? m.voxels.filter((v) => v.y === sliceY.value)
+    : m.voxels.filter((v) => v.surface)
+  if (list.length > MAX_INSTANCES) {
+    list = list.slice(0, MAX_INSTANCES)
     capFlag.value = true
-  } else if (capFlag.value) {
+  } else {
     capFlag.value = false
   }
+  if (!list.length) return
 
-  // 计算旋转后中心与深度（用于画家算法排序）
-  const items = []
-  for (const v of list) {
-    const r = rotP(v.x - cxModel, cyModel - v.y, v.z - czModel)
-    items.push({ v, rz: r[2] })
-  }
-  items.sort((a, b) => a.rz - b.rz) // 远（小 z）先画
+  const material = new THREE.MeshLambertMaterial({ color: 0xffffff })
+  const mesh = new THREE.InstancedMesh(boxGeometry, material, list.length)
+  mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage)
 
+  const cx = (m.width - 1) / 2
+  const cy = (m.height - 1) / 2
+  const cz = (m.depth - 1) / 2
+  const matrix = new THREE.Matrix4()
+  const color = new THREE.Color()
   const colors = paletteColors.value
-  ctx.lineWidth = 1
-  ctx.lineJoin = 'round'
 
-  for (const it of items) {
-    const v = it.v
-    const base = colors[v.idx] || '#8a8f98'
-    for (const face of CUBE_FACES) {
-      // 仅顶面模式
-      if (topOnly && !(face.n[0] === 0 && face.n[1] === 1 && face.n[2] === 0)) continue
-      // 被相邻体素遮挡的面跳过（切片模式除外）
-      if (!sliceMode.value && !topOnly) {
-        const nx = v.x + face.n[0]
-        const ny = v.y + face.n[1]
-        const nz = v.z + face.n[2]
-        if (
-          nx >= 0 && nx < m.width &&
-          ny >= 0 && ny < m.height &&
-          nz >= 0 && nz < m.depth &&
-          m.occ.has(m.keyOf(nx, ny, nz))
-        ) {
-          continue
-        }
-      }
-      // 背面剔除
-      const rn = rotP(face.n[0], face.n[1], face.n[2])
-      if (rn[2] <= 0.0001) continue
-      // 按面朝向做明暗
-      const lambert = Math.max(0, rn[0] * LIGHT[0] + rn[1] * LIGHT[1] + rn[2] * LIGHT[2])
-      const k = 0.42 + 0.58 * lambert
-
-      // 投影四角
-      const p0 = toScreen(v.x + face.c[0][0] - cxModel, cyModel - (v.y + face.c[0][1]), v.z + face.c[0][2] - czModel)
-      const p1 = toScreen(v.x + face.c[1][0] - cxModel, cyModel - (v.y + face.c[1][1]), v.z + face.c[1][2] - czModel)
-      const p2 = toScreen(v.x + face.c[2][0] - cxModel, cyModel - (v.y + face.c[2][1]), v.z + face.c[2][2] - czModel)
-      const p3 = toScreen(v.x + face.c[3][0] - cxModel, cyModel - (v.y + face.c[3][1]), v.z + face.c[3][2] - czModel)
-
-      ctx.beginPath()
-      ctx.moveTo(p0.x, p0.y)
-      ctx.lineTo(p1.x, p1.y)
-      ctx.lineTo(p2.x, p2.y)
-      ctx.lineTo(p3.x, p3.y)
-      ctx.closePath()
-      ctx.fillStyle = shade(base, k)
-      ctx.fill()
-      if (gridLines.value) {
-        ctx.strokeStyle = rgba(theme.surface, 0.5)
-        ctx.stroke()
-      }
-    }
+  for (let i = 0; i < list.length; i++) {
+    const v = list[i]
+    matrix.makeTranslation(v.x - cx, v.y - cy, v.z - cz)
+    mesh.setMatrixAt(i, matrix)
+    color.set(colors[v.idx] || '#8a8f98')
+    mesh.setColorAt(i, color)
   }
+  mesh.instanceMatrix.needsUpdate = true
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  scene.add(mesh)
+  voxelMesh = mesh
+
+  // 地面网格：一格对应一个方块
+  const span = Math.max(m.width, m.depth, 1)
+  const divisions = Math.max(1, Math.min(128, Math.round(span)))
+  const grid = new THREE.GridHelper(span, divisions, 0x66718a, 0x3a4150)
+  grid.position.set(0, -(m.height - 1) / 2 - 0.75, 0)
+  grid.material.opacity = 0.45
+  grid.material.transparent = true
+  grid.visible = gridLines.value
+  scene.add(grid)
+  gridHelper = grid
+}
+
+/* ---------- 相机 ---------- */
+let viewDir = null
+let viewRight = null
+let viewUp = null
+let camTarget = null
+let WORLD_UP = null
+
+function updateCamera() {
+  const m = model.value
+  const size = m ? Math.max(m.width, m.height, m.depth, 1) : 8
+  const aspect = viewW / Math.max(1, viewH)
+
+  viewDir.set(
+    Math.sin(yaw.value) * Math.cos(pitch.value),
+    Math.sin(pitch.value),
+    Math.cos(yaw.value) * Math.cos(pitch.value)
+  )
+  if (viewDir.lengthSq() < 1e-6) viewDir.set(0, 0, 1)
+  viewDir.normalize()
+
+  viewRight.crossVectors(WORLD_UP, viewDir)
+  if (viewRight.lengthSq() < 1e-6) viewRight.set(1, 0, 0)
+  viewRight.normalize()
+  viewUp.crossVectors(viewDir, viewRight).normalize()
+
+  camTarget.set(0, 0, 0)
+  let worldPerPixel
+
+  if (projection.value === 'perspective') {
+    const dist = (size * 1.9 + 8) / Math.max(0.2, zoom.value)
+    camera = cameraPersp
+    camera.fov = 45
+    camera.aspect = aspect
+    camera.near = Math.max(0.05, dist * 0.01)
+    camera.far = dist * 6 + size * 4
+    worldPerPixel = (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, viewH)
+    camera.updateProjectionMatrix()
+    camTarget.addScaledVector(viewRight, -pan.x * worldPerPixel)
+    camTarget.addScaledVector(viewUp, pan.y * worldPerPixel)
+    camera.position.copy(camTarget).addScaledVector(viewDir, dist)
+    camera.lookAt(camTarget)
+  } else {
+    const dist = size * 2.6 + 12
+    camera = cameraOrtho
+    const frustumH = (size * 1.25 + 3) / Math.max(0.2, zoom.value)
+    const frustumW = frustumH * aspect
+    camera.left = -frustumW / 2
+    camera.right = frustumW / 2
+    camera.top = frustumH / 2
+    camera.bottom = -frustumH / 2
+    camera.near = 0.1
+    camera.far = dist * 4 + size * 4
+    worldPerPixel = frustumH / Math.max(1, viewH)
+    camera.updateProjectionMatrix()
+    camTarget.addScaledVector(viewRight, -pan.x * worldPerPixel)
+    camTarget.addScaledVector(viewUp, pan.y * worldPerPixel)
+    camera.position.copy(camTarget).addScaledVector(viewDir, dist)
+    camera.lookAt(camTarget)
+  }
+}
+
+/* ---------- 主绘制 ---------- */
+function render() {
+  if (!sceneReady || glFailed) return
+  const el = canvasEl.value
+  if (!el) return
+  const cssW = el.clientWidth || 1
+  const cssH = el.clientHeight || 1
+  if (cssW !== viewW || cssH !== viewH) {
+    viewW = cssW
+    viewH = cssH
+    renderer.setSize(cssW, cssH, false)
+  }
+  readTheme()
+  scene.background = new THREE.Color(`rgb(${theme.surface})`)
+  if (gridHelper) gridHelper.visible = gridLines.value
+  updateCamera()
+  renderer.render(scene, camera)
 }
 
 /* ---------- 交互：拖拽旋转 / 右键平移 / 滚轮缩放 ---------- */
@@ -581,14 +615,23 @@ function flash(msg) {
 }
 
 /* ---------- 生命周期 ---------- */
+function onWindowResize() {
+  viewW = 0
+  viewH = 0
+  scheduleRender()
+}
+
 onMounted(() => {
   readTheme()
-  ctx = canvasEl.value.getContext('2d')
-  if (wrapEl.value && typeof ResizeObserver !== 'undefined') {
-    ro = new ResizeObserver(() => scheduleRender())
+  initThree()
+  if (wrapEl.value && typeof ResizeObserver !== 'undefined') {    ro = new ResizeObserver(() => {
+      viewW = 0
+      viewH = 0
+      scheduleRender()
+    })
     ro.observe(wrapEl.value)
   }
-  window.addEventListener('resize', scheduleRender)
+  window.addEventListener('resize', onWindowResize)
   scheduleRender()
 })
 
@@ -596,13 +639,35 @@ onBeforeUnmount(() => {
   if (rafId) cancelAnimationFrame(rafId)
   clearTimeout(noticeTimer)
   if (ro) ro.disconnect()
-  window.removeEventListener('resize', scheduleRender)
+  window.removeEventListener('resize', onWindowResize)
+  disposeVoxelMesh()
+  disposeGrid()
+  if (renderer) {
+    renderer.dispose()
+    renderer = null
+  }
+  sceneReady = false
 })
 
 /* ---------- 监听 ---------- */
-// 视角 / 图层 / 投影变化：重绘
+// 新模型 / 切片变化：重建实例化体素
 watch(
-  () => [projection.value, gridLines.value, sliceMode.value, sliceY.value, yaw.value, pitch.value, zoom.value, pan.x, pan.y],
+  () => model.value,
+  () => {
+    rebuildVoxelMesh()
+    scheduleRender()
+  }
+)
+watch(
+  () => [sliceMode.value, sliceY.value],
+  () => {
+    rebuildVoxelMesh()
+    scheduleRender()
+  }
+)
+// 视角 / 投影 / 网格变化：只更新相机
+watch(
+  () => [projection.value, gridLines.value, yaw.value, pitch.value, zoom.value, pan.x, pan.y],
   () => scheduleRender()
 )
 </script>

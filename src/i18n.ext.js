@@ -184,6 +184,7 @@ export const zhExt = {
   'lab.explorer.loading': '正在加载 3D 世界探索…',
   'lab.explorer.loadFailed': '页面加载超时，可能是网络无法访问 wkd.gg',
   'lab.explorer.note': '世界生成由开源 cubiomes（MIT）驱动，页面与 3D 地形由 WKD 提供，需要联网加载；如页面无法显示可点「在浏览器打开」。',
+  'lab.explorer.android3d': '手机端内嵌页面无法启用跨源隔离，3D 地形请点「在浏览器打开」查看；2D 群系地图可正常使用。',
   'lab.copy': '复制',
   'lab.copied': '已复制',
 
@@ -453,6 +454,7 @@ export const enExt = {
   'lab.explorer.loading': 'Loading 3D world explorer…',
   'lab.explorer.loadFailed': 'Loading timed out — wkd.gg may be unreachable from this network',
   'lab.explorer.note': 'World generation is powered by open-source cubiomes (MIT); the page and 3D terrain are provided by WKD and require network access. Use “Open in browser” if it does not load.',
+  'lab.explorer.android3d': 'Embedded pages on phones cannot enable cross-origin isolation, so 3D terrain needs “Open in browser”; the 2D biome map works here.',
   'lab.copy': 'Copy',
   'lab.copied': 'Copied',
 

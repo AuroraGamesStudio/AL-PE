@@ -21,7 +21,7 @@
         ref="frameEl"
         class="we-frame"
         :src="url"
-        allow="fullscreen; clipboard-write; gamepad"
+        allow="fullscreen; clipboard-write; gamepad; cross-origin-isolated"
         referrerpolicy="no-referrer"
         @load="onFrameLoad"
       ></iframe>
@@ -38,6 +38,7 @@
     </div>
 
     <div class="we-note">{{ t('lab.explorer.note') }}</div>
+    <div v-if="isAndroid" class="we-note we-note-warn">{{ t('lab.explorer.android3d') }}</div>
   </div>
 </template>
 
@@ -54,26 +55,81 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { t } from '../../i18n.js'
 
 const url = 'https://wkd.gg/minecraft/world-explorer/'
+const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
 const frameEl = ref(null)
 const loading = ref(true)
 const failed = ref(false)
 const reloadKey = ref(0)
 let failTimer = null
+let pollTimer = null
+let errorSeenAt = 0
 
-function armTimer() {
-  clearTimeout(failTimer)
-  // 页面被网络拦截 / 长时间无响应时，改为提示用浏览器打开
-  failTimer = setTimeout(() => {
-    if (!loading.value) return
-    loading.value = false
-    failed.value = true
-  }, 15000)
+// 目标页面很大（地图生成器 WASM 要下载很久），iframe 的 load 事件可能很晚才触发，
+// 因此只要子框架真的落在 wkd.gg 上就认为加载成功；被拦截时框架会变成 chrome-error。
+const TARGET_PREFIX = 'https://wkd.gg/'
+
+function stopPoll() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
 }
 
-function onFrameLoad() {
+function markLoaded() {
+  stopPoll()
   clearTimeout(failTimer)
   loading.value = false
   failed.value = false
+}
+
+function markFailed() {
+  stopPoll()
+  clearTimeout(failTimer)
+  loading.value = false
+  failed.value = true
+}
+
+function armTimer() {
+  clearTimeout(failTimer)
+  // 兜底：长时间既没成功也没报错，提示改用浏览器打开
+  failTimer = setTimeout(() => {
+    if (loading.value) markFailed()
+  }, 25000)
+}
+
+function startPoll() {
+  stopPoll()
+  errorSeenAt = 0
+  const api = window.electronAPI
+  if (!api || typeof api.embeddedFrames !== 'function') return false
+  pollTimer = setInterval(async () => {
+    if (!loading.value) {
+      stopPoll()
+      return
+    }
+    let urls = []
+    try {
+      urls = (await api.embeddedFrames()) || []
+    } catch {
+      return
+    }
+    if (urls.some((u) => String(u).startsWith(TARGET_PREFIX))) {
+      markLoaded()
+      return
+    }
+    if (urls.some((u) => String(u).includes('chrome-error'))) {
+      if (!errorSeenAt) errorSeenAt = Date.now()
+      if (Date.now() - errorSeenAt > 2500) markFailed()
+    } else {
+      errorSeenAt = 0
+    }
+  }, 600)
+  return true
+}
+
+function onFrameLoad() {
+  // 部分环境（Android WebView）没有 embeddedFrames，只能依赖 load 事件
+  if (!pollTimer) markLoaded()
 }
 
 function reload() {
@@ -81,10 +137,17 @@ function reload() {
   failed.value = false
   reloadKey.value += 1
   armTimer()
+  if (!startPoll()) errorSeenAt = 0
 }
 
-onMounted(armTimer)
-onBeforeUnmount(() => clearTimeout(failTimer))
+onMounted(() => {
+  armTimer()
+  startPoll()
+})
+onBeforeUnmount(() => {
+  clearTimeout(failTimer)
+  stopPoll()
+})
 
 async function openExternal() {
   try {
@@ -177,5 +240,8 @@ async function openExternal() {
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-muted);
+}
+.we-note-warn {
+  color: var(--accent);
 }
 </style>
