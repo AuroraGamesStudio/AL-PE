@@ -583,25 +583,36 @@ onBeforeUnmount(() => {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-/* ---------- 主体布局 ---------- */
+/* ---------- 主体布局 ----------
+   窄窗口（如手机端）下左右栏改为上下堆叠：
+   原来的固定 300px 左栏会把右侧适配器区挤成几十像素的一条。 */
 .gt-main {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: flex-start;
 }
 .gt-side {
   width: 300px;
-  flex: 0 0 300px;
+  flex: 0 1 300px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 .gt-content {
-  flex: 1;
+  flex: 1 1 360px;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+@media (max-width: 900px) {
+  .gt-side,
+  .gt-content {
+    width: 100%;
+    flex: 1 1 100%;
+  }
 }
 .gt-group {
   border: 1px solid rgba(var(--border-rgb), 0.8);
@@ -662,14 +673,16 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
-.gt-preset {
+.gt-presets :deep(.gt-preset) {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 6px;
   text-align: left;
+  place-self: stretch !important;
+  width: 100%;
 }
-.gt-preset.active {
+.gt-presets :deep(.gt-preset.active) {
   background: var(--accent-soft);
 }
 .gt-preset-strip {
@@ -700,7 +713,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   width: fit-content;
 }
-.gt-seg-btn {
+.gt-seg :deep(.gt-seg-btn) {
   background: transparent;
   border: none;
   color: var(--text-muted);
@@ -708,7 +721,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.gt-seg-btn.active {
+.gt-seg :deep(.gt-seg-btn.active) {
   background: var(--accent-soft);
   color: var(--text);
 }
@@ -721,7 +734,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   flex-wrap: wrap;
 }
-.gt-font-row .gt-seg-btn {
+.gt-font-row :deep(.gt-seg-btn) {
   padding: 6px 12px;
   font-size: 13px;
 }
@@ -729,12 +742,14 @@ onBeforeUnmount(() => {
 /* ---------- 适配器网格 ---------- */
 .gt-adapters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 6px;
-  max-height: 240px;
+  max-height: 260px;
   overflow-y: auto;
 }
-.gt-adapter {
+/* 组件库会替换 Button 根元素的类名与内联样式（place-self 等），
+   scoped 的 .gt-adapter 选择器拿不到子组件根节点，必须通过父容器 :deep() 命中。 */
+.gt-adapters :deep(.gt-adapter) {
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -746,19 +761,39 @@ onBeforeUnmount(() => {
   cursor: pointer;
   text-align: left;
   overflow: hidden;
+  min-height: 46px;
+  place-self: stretch !important;
+  width: 100%;
 }
-.gt-adapter.active {
+.gt-adapters :deep(.gt-adapter .win-button-content-presenter) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+}
+.gt-adapters :deep(.gt-adapter.active) {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 .gt-adapter-label {
+  display: block;
+  width: 100%;
   font-size: 12px;
+  line-height: 1.3;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .gt-adapter-sample {
+  display: block;
+  width: 100%;
   font-size: 10px;
+  line-height: 1.3;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;

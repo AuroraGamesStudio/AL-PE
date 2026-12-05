@@ -74,6 +74,10 @@ body,
 #app {
   width: 100%;
   height: 100%;
+  /* 禁止 Android WebView / 移动端浏览器的字体自动放大（font boosting），
+     否则小字号文本会被放大并与固定行高重叠 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
