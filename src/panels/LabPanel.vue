@@ -24,11 +24,6 @@
         <GradientTool />
       </section>
 
-      <!-- ================= 种子地图 ================= -->
-      <section v-else-if="active === 'seed'">
-        <SeedMapTool />
-      </section>
-
       <!-- ================= 3D 世界探索 ================= -->
       <section v-else-if="active === 'explorer'" class="lb-explorer">
         <WorldExplorer />
@@ -63,7 +58,6 @@
  *
  * 六个工具页各自独立成组件（src/components/lab/*），本容器只负责标签切换：
  *  - 渐变文字     GradientTool
- *  - 种子地图     SeedMapTool（启动器内可交互 canvas 地图）
  *  - 世界探索     WorldExplorer（3D 种子世界查看器）
  *  - 3D 投影工坊  SchematicTool（投影文件预览）
  *  - 配方生成器   RecipeTool
@@ -74,7 +68,6 @@ import { ref, watch } from 'vue'
 import { t } from '../i18n.js'
 import { store } from '../store/index.js'
 import GradientTool from '../components/lab/GradientTool.vue'
-import SeedMapTool from '../components/lab/SeedMapTool.vue'
 import WorldExplorer from '../components/lab/WorldExplorer.vue'
 import SchematicTool from '../components/lab/SchematicTool.vue'
 import RecipeTool from '../components/lab/RecipeTool.vue'
@@ -83,7 +76,6 @@ import MultiplayerTool from '../components/lab/MultiplayerTool.vue'
 
 const TABS = [
   { id: 'gradient', key: 'lab.tab.gradient' },
-  { id: 'seed', key: 'lab.tab.seed' },
   { id: 'explorer', key: 'lab.tab.explorer' },
   { id: 'schematic', key: 'lab.tab.schematic' },
   { id: 'recipe', key: 'lab.tab.recipe' },
@@ -91,7 +83,7 @@ const TABS = [
   { id: 'mp', key: 'lab.tab.mp' }
 ]
 
-const active = ref(store.labTab || 'gradient')
+const active = ref(TABS.some((tb) => tb.id === store.labTab) ? store.labTab : 'gradient')
 
 /* 游戏内悬浮菜单跳转指定标签（如陶瓦联机 mp） */
 watch(

@@ -22,7 +22,7 @@ export class MirrorService {
 
   static rewrite(url) {
     if (!this.useMirror || !url) return url
-    for (const [from, to] of this.RULES) {
+    for (const [from, to] of MirrorService.RULES) {
       if (url.toLowerCase().startsWith(from.toLowerCase())) {
         return to + url.slice(from.length)
       }
@@ -31,7 +31,7 @@ export class MirrorService {
   }
 
   static get manifestUrl() {
-    return this.useMirror ? this.MIRROR_MANIFEST : this.OFFICIAL_MANIFEST
+    return this.useMirror ? MirrorService.MIRROR_MANIFEST : MirrorService.OFFICIAL_MANIFEST
   }
 
   static rewriteCandidates(url) {
@@ -41,8 +41,8 @@ export class MirrorService {
 
   static manifestCandidates() {
     return this.useMirror 
-      ? [this.MIRROR_MANIFEST, this.OFFICIAL_MANIFEST]
-      : [this.OFFICIAL_MANIFEST]
+      ? [MirrorService.MIRROR_MANIFEST, MirrorService.OFFICIAL_MANIFEST]
+      : [MirrorService.OFFICIAL_MANIFEST]
   }
 }
 

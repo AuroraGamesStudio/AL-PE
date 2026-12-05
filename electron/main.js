@@ -14,6 +14,7 @@ const { Readable } = require('stream')
 const APP_SCHEME = 'alpe'
 const APP_HOST = 'app'
 const LOCAL_HOST = 'file'
+const WKD_HOST = 'wkd'
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -114,8 +115,14 @@ async function respondWithFile(file, request) {
   return new Response(Readable.toWeb(fs.createReadStream(file)), { status: 200, headers })
 }
 
-function registerAppProtocol() {
+async function registerAppProtocol() {
   const distRoot = path.join(__dirname, '../dist')
+  // alpe://wkd/…：内嵌「3D 世界探索」页面的本机中转（小文件缓存，大文件回源）
+  const { createWkdMirror } = await import('./services/WkdMirror.js')
+  const wkdHandler = createWkdMirror({
+    cacheRoot: path.join(app.getPath('userData'), 'wkd-cache'),
+    log: (msg) => console.log('[Allay Launcher]' + msg)
+  })
   protocol.handle(APP_SCHEME, async (request) => {
     try {
       const u = new URL(request.url)
@@ -123,6 +130,10 @@ function registerAppProtocol() {
       if (u.host === LOCAL_HOST) {
         const local = decodeURIComponent(u.pathname.replace(/^\//, ''))
         return await respondWithFile(local, request)
+      }
+      // alpe://wkd/<wkd.gg 上的路径>
+      if (u.host === WKD_HOST) {
+        return await wkdHandler(request)
       }
       // alpe://app/<dist 内资源>
       const rel = decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)
@@ -558,7 +569,7 @@ function registerFallbackHandlers() {
 /* ---------------- 应用启动 ---------------- */
 app.whenReady().then(async () => {
   try {
-    registerAppProtocol()
+    await registerAppProtocol()
   } catch (e) {
     console.error('[Allay Launcher] 资源协议注册失败：', e)
   }

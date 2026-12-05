@@ -46,16 +46,18 @@
 /**
  * WorldExplorer —— 3D 世界探索（种子查看器）
  *
- * 直接嵌入 WKD 的 World Explorer 页面。该站的 3D 地形基于 Mojang 游戏数据，
- * 群系 / 结构生成使用开源 cubiomes（MIT）。页面及其 WASM 为 WKD 所有，
- * 不适合复制进仓库，因此这里以官方在线页面的形式内置；
- * 桌面端也可一键用外部浏览器打开。
+ * 嵌入 WKD 的 World Explorer 页面。该站的 3D 地形基于 Mojang 游戏数据，
+ * 群系 / 结构生成使用开源 cubiomes（MIT）。页面本体不复制进仓库：
+ * 桌面端通过 alpe://wkd/ 由主进程中转并缓存到本机（小文件落盘、大文件回源），
+ * 手机端仍直接访问在线页面；两端都可一键用外部浏览器打开。
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { t } from '../../i18n.js'
 
-const url = 'https://wkd.gg/minecraft/world-explorer/'
+const REMOTE_URL = 'https://wkd.gg/minecraft/world-explorer/'
 const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
+// 桌面端走本机中转：同源 + 跨源隔离头齐全，且第二次打开走缓存
+const url = isAndroid ? REMOTE_URL : 'alpe://wkd/minecraft/world-explorer/'
 const frameEl = ref(null)
 const loading = ref(true)
 const failed = ref(false)
@@ -65,8 +67,8 @@ let pollTimer = null
 let errorSeenAt = 0
 
 // 目标页面很大（地图生成器 WASM 要下载很久），iframe 的 load 事件可能很晚才触发，
-// 因此只要子框架真的落在 wkd.gg 上就认为加载成功；被拦截时框架会变成 chrome-error。
-const TARGET_PREFIX = 'https://wkd.gg/'
+// 因此只要子框架真的落在目标页面上就认为加载成功；被拦截时框架会变成 chrome-error。
+const TARGET_PREFIX = isAndroid ? 'https://wkd.gg/' : 'alpe://wkd/'
 
 function stopPoll() {
   if (pollTimer) {
@@ -152,13 +154,13 @@ onBeforeUnmount(() => {
 async function openExternal() {
   try {
     if (window.electronAPI?.openExternal) {
-      await window.electronAPI.openExternal(url)
+      await window.electronAPI.openExternal(REMOTE_URL)
       return
     }
   } catch {
     /* 忽略，回退到 window.open */
   }
-  window.open(url, '_blank', 'noopener')
+  window.open(REMOTE_URL, '_blank', 'noopener')
 }
 </script>
 

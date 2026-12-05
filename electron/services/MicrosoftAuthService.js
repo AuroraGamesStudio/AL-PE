@@ -2,7 +2,7 @@ import { createServer } from 'http'
 import { URL } from 'url'
 import net from 'net'
 import crypto from 'crypto'
-import { clipboard } from 'electron'
+import { clipboard, shell } from 'electron'
 import LauncherSettings from './LauncherSettings.js'
 
 /**
@@ -65,7 +65,7 @@ export class MicrosoftAuthService {
       scope: MicrosoftAuthService.DEVICE_SCOPE,
       response_type: 'device_code'
     }).toString()
-    const res = await fetch(this.DEVICE_CODE_URL, {
+    const res = await fetch(MicrosoftAuthService.DEVICE_CODE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
@@ -90,7 +90,7 @@ export class MicrosoftAuthService {
         client_id: this.clientId,
         device_code: device.device_code
       }).toString()
-      const res = await fetch(this.DEVICE_TOKEN_URL, {
+      const res = await fetch(MicrosoftAuthService.DEVICE_TOKEN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
@@ -209,25 +209,18 @@ export class MicrosoftAuthService {
   }
 
   buildAuthorizeUrl(codeChallenge) {
-    return `${this.AUTHORIZE_URL}?client_id=${encodeURIComponent(this.clientId)}` +
+    return `${MicrosoftAuthService.AUTHORIZE_URL}?client_id=${encodeURIComponent(this.clientId)}` +
       `&response_type=code` +
       `&redirect_uri=${encodeURIComponent(this.redirectUri)}` +
-      `&scope=${encodeURIComponent(this.SCOPE)}` +
+      `&scope=${encodeURIComponent(MicrosoftAuthService.SCOPE)}` +
       `&code_challenge=${encodeURIComponent(codeChallenge)}` +
       `&code_challenge_method=S256`
   }
 
   openBrowser(url) {
-    return new Promise((resolve, reject) => {
-      const { exec } = require('child_process')
-      if (process.platform === 'win32') {
-        exec(`start "" "${url}"`, (err) => err ? reject(err) : resolve())
-      } else if (process.platform === 'darwin') {
-        exec(`open "${url}"`, (err) => err ? reject(err) : resolve())
-      } else {
-        require('open')(url).then(resolve).catch(reject)
-      }
-    })
+    // 用 Electron 的 shell 打开系统浏览器：ESM 里没有 require，
+    // 且 shell.openExternal 在各平台都可用
+    return shell.openExternal(url)
   }
 
   findFreePort() {
@@ -280,7 +273,7 @@ export class MicrosoftAuthService {
       code_verifier: verifier
     }).toString()
 
-    const res = await fetch(this.TOKEN_URL, {
+    const res = await fetch(MicrosoftAuthService.TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
@@ -299,7 +292,7 @@ export class MicrosoftAuthService {
       client_id: this.clientId
     }).toString()
 
-    const res = await fetch(this.TOKEN_URL, {
+    const res = await fetch(MicrosoftAuthService.TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
@@ -321,7 +314,7 @@ export class MicrosoftAuthService {
       TokenType: 'JWT'
     })
 
-    const res = await fetch(this.XBOX_AUTH_URL, {
+    const res = await fetch(MicrosoftAuthService.XBOX_AUTH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: payload,
@@ -344,7 +337,7 @@ export class MicrosoftAuthService {
       TokenType: 'JWT'
     })
 
-    const res = await fetch(this.XSTS_AUTH_URL, {
+    const res = await fetch(MicrosoftAuthService.XSTS_AUTH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: payload,
@@ -360,7 +353,7 @@ export class MicrosoftAuthService {
   async requestMcToken(identityToken) {
     const payload = JSON.stringify({ identityToken })
 
-    const res = await fetch(this.MC_AUTH_URL, {
+    const res = await fetch(MicrosoftAuthService.MC_AUTH_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: payload,
@@ -374,7 +367,7 @@ export class MicrosoftAuthService {
   }
 
   async requestMcProfile(accessToken) {
-    const res = await fetch(this.MC_PROFILE_URL, {
+    const res = await fetch(MicrosoftAuthService.MC_PROFILE_URL, {
       headers: { Authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(10000)
     })
@@ -387,7 +380,7 @@ export class MicrosoftAuthService {
 
   async checkOwnership(accessToken) {
     try {
-      const res = await fetch(this.MC_ENTITLEMENTS_URL, {
+      const res = await fetch(MicrosoftAuthService.MC_ENTITLEMENTS_URL, {
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(10000)
       })

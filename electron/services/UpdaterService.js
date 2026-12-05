@@ -41,10 +41,10 @@ export class UpdaterService {
 
   /** 读取更新源：GitHub 地址先尝试镜像，最后官方兜底 */
   static async readFeed(feedUrl) {
-    const url = String(feedUrl || '').trim() || this.DEFAULT_FEED_URL
+    const url = String(feedUrl || '').trim() || UpdaterService.DEFAULT_FEED_URL
     if (!/^https?:\/\//i.test(url)) throw new Error('更新源地址无效')
     const useMirrors = /^https:\/\/(raw\.githubusercontent\.com|github\.com)\//i.test(url)
-    const candidates = useMirrors ? [...this.FEED_MIRRORS.map((prefix) => prefix + url), url] : [url]
+    const candidates = useMirrors ? [...UpdaterService.FEED_MIRRORS.map((prefix) => prefix + url), url] : [url]
     let lastError = null
     for (const candidate of candidates) {
       try {

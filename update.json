@@ -1,41 +1,53 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T11:43:26Z",
+  "updatedAt": "2026-12-05T13:26:36Z",
   "latest": {
-    "version": "1.0.1.17",
-    "versionCode": 18,
+    "version": "1.0.1.18",
+    "versionCode": 19,
     "date": "2026-12-05",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.17",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.18",
     "notes": [
-      "修复「3D 世界探索」内嵌页无法进入 3D：启动器改用 alpe:// 自定义协议加载并开启跨源隔离（COOP/COEP），内嵌的 wkd.gg 页面现在能拿到 SharedArrayBuffer 并加载 3D 地形",
-      "修复世界探索加载遮罩误报“超时”挡住页面的问题，改为按子框架真实状态判断是否加载失败",
-      "「3D 投影工坊」渲染层改用开源 three.js（MIT）：实例化体素 + 实时光照 + 抗锯齿，支持等距/透视、切片与网格，three.js 按需懒加载不拖慢启动",
-      "本地皮肤 / 背景图 / 背景视频改走 alpe://file/ 协议，视频支持拖动进度",
-      "手机端内嵌页面无法启用跨源隔离，世界探索页新增「3D 请用浏览器打开」的说明"
+      "修复电脑端微软登录停在「正在请求登录代码」：认证服务误用了实例上的静态常量（URL / scope 全是 undefined），并把已废弃的 require 调用换成 Electron shell；现在能正常取到设备码并打开浏览器授权",
+      "修复镜像源与启动器更新检查中同类静态常量问题（官方/镜像清单地址、更新源地址之前取到 undefined）",
+      "内嵌「3D 世界探索」不再直连 wkd.gg：桌面端通过 alpe://wkd/ 由主进程中转，小文件缓存在本机（默认 8MB 以下），大文件仍走网络；页面处于跨源隔离，3D 地形可用",
+      "删除启动器自研的 2D 种子地图工具，实验室只保留 3D 世界探索；three.js 与实验室资源按需加载",
+      "本次 Android 端同步出包（x86_64 / arm64-v8a）"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.16/AL-PE-1.0.1.16-x86_64.apk",
-          "size": 179318182,
-          "sha1": "d2489567d2fb43456dfdfb7676c8db19df686943"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.18/AL-PE-1.0.1.18-x86_64.apk",
+          "size": 179515722,
+          "sha1": "e9b1f74c96daef1a8b0825dfd2f97049b584a5e5"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.16/AL-PE-1.0.1.16-arm64-v8a.apk",
-          "size": 180209055,
-          "sha1": "b4232258c5b05f5adedb5664934cd657f7426b2a"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.18/AL-PE-1.0.1.18-arm64-v8a.apk",
+          "size": 180406595,
+          "sha1": "3cbf2edd2102440118c97a8be3646a134c26909f"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.17/AL-PE-1.0.1.17-win-x64.exe",
-        "size": 164730653,
-        "sha1": "8b20990708d3b63bddc0256e0e0507e73cc9c62e"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.18/AL-PE-1.0.1.18-win-x64.exe",
+        "size": 164664609,
+        "sha1": "150f944a38c25dac7a2929560c18c8c1a40e743c"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.18",
+      "versionCode": 19,
+      "date": "2026-12-05",
+      "notes": [
+        "修复电脑端微软登录停在「正在请求登录代码」：认证服务误用了实例上的静态常量（URL / scope 全是 undefined），并把已废弃的 require 调用换成 Electron shell；现在能正常取到设备码并打开浏览器授权",
+        "修复镜像源与启动器更新检查中同类静态常量问题（官方/镜像清单地址、更新源地址之前取到 undefined）",
+        "内嵌「3D 世界探索」不再直连 wkd.gg：桌面端通过 alpe://wkd/ 由主进程中转，小文件缓存在本机（默认 8MB 以下），大文件仍走网络；页面处于跨源隔离，3D 地形可用",
+        "删除启动器自研的 2D 种子地图工具，实验室只保留 3D 世界探索；three.js 与实验室资源按需加载",
+        "本次 Android 端同步出包（x86_64 / arm64-v8a）"
+      ]
+    },
     {
       "version": "1.0.1.17",
       "versionCode": 18,
